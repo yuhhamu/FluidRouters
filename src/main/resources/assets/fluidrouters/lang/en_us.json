@@ -1,0 +1,24 @@
+{
+  "block.fluidrouters.fluid_router": "Fluid Router",
+  "item.fluidrouters.fluid_puller_module": "Fluid Puller Module",
+  "item.fluidrouters.fluid_sender_module": "Fluid Sender Module",
+  "item.fluidrouters.fluid_puller_module_2": "Fluid Puller Module Mk2",
+  "item.fluidrouters.fluid_sender_module_2": "Fluid Sender Module Mk2",
+  "item.fluidrouters.fluid_sender_module_3": "Fluid Sender Module Mk3",
+  "item.fluidrouters.fluid_distributor_module": "Fluid Distributor Module",
+  "item.fluidrouters.tank_upgrade": "Tank Upgrade",
+  "item.fluidrouters.balancer_augment": "Balancer Augment",
+  "item.fluidrouters.fluid_void_module": "Fluid Void Module",
+  "itemGroup.fluidrouters": "Fluid Routers",
+  "gui.fluidrouters.tank.capacity": "Max Capacity: %s",
+
+  "tooltip.fluidrouters.fluid_puller_module": "A genuine subclass of ModularRouters' real FluidModule1 class. Defaults to IN (pull) on creation, but can be switched either way in the real GUI. Works through ModularRouters' own execution pipeline when installed in a real Router.",
+  "tooltip.fluidrouters.fluid_sender_module": "A genuine subclass of ModularRouters' real FluidModule1 class. Defaults to OUT (push) on creation.",
+  "tooltip.fluidrouters.fluid_puller_module_2": "A genuine subclass of ModularRouters' real FluidModule2 class. Sneak+right-click a block to set a remote target within the same dimension (range-limited).",
+  "tooltip.fluidrouters.fluid_sender_module_2": "A genuine subclass of ModularRouters' real FluidModule2 class. Sneak+right-click a block to set a remote target within the same dimension (range-limited).",
+  "tooltip.fluidrouters.fluid_sender_module_3": "A genuine subclass of ModularRouters' real FluidModule2 class with range/dimension limits removed the same way the real SenderModule3 does (target chunk must still be loaded).",
+  "tooltip.fluidrouters.fluid_distributor_module": "A genuine subclass of ModularRouters' real SenderModule2 class. Sneak+right-click up to 8 remote targets and pick a strategy (Round Robin/Random/Nearest First/Furthest First) to push or pull fluid across all of them.",
+  "tooltip.fluidrouters.tank_upgrade": "A brand-new upgrade item with no real ModularRouters counterpart. Shares the same upgrade slots as Speed/Stack/etc. Each one increases this router's internal tank capacity by 1000mB, up to a maximum of 56. Removing one shrinks capacity and discards any fluid above the new limit. Not to be confused with the real mod's own Fluid Transfer Upgrade item, which only affects transfer rate.",
+  "tooltip.fluidrouters.balancer_augment": "Fluid Distributor Module only, and only while its strategy is set to Round Robin. Instead of sending one full batch to one target per tick, spreads (or drains) fluid across all connected targets so their fill percentages converge toward equal over time.",
+  "tooltip.fluidrouters.fluid_void_module": "A genuine subclass of ModularRouters' real Void Module, retargeted to drain and discard fluid directly from this router's internal tank instead of destroying items from the buffer. Respects the filter (including smart filters) and the Regulator Augment."
+}

@@ -1,0 +1,116 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                fluidrouters {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        server {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                fluidrouters {
+                    source sourceSets.main
+                }
+            }
+        }
+
+        data {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            args '--mod', 'fluidrouters', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            mods {
+                fluidrouters {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+repositories {
+    maven { url = uri('.localRepo') } // offline sandbox fallback for detached-config resolution (com.mojang:logging etc.)
+    mavenCentral()
+    // 【2026-07-24 MCModDev-MCP-Server経由ビルドの調査で追加】
+    // ForgeGradle 6.0-6.2のMCPランタイム内部処理(MavenArtifactDownloader経由でcom.mojang:logging等の
+    // Minecraft公式ライブラリを解決するdetached configuration)が「no repositories are defined」で
+    // 失敗する事象への対応。本来ForgeGradleプラグイン自身がこれらのリポジトリを自動追加するはずだが、
+    // このビルド環境(MCModDev-MCP-Serverのコンテナ)では機能していないため明示的に追加。
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven {
+        // Modrinthのmavenプロキシ経由でModularRoutersを取得する(F:\claude\MinecraftMods\
+        // Mod開発手順.md で確立した、サードパーティMod依存の標準手順。CurseMavenのFile ID方式
+        // よりバージョン番号がそのまま使えて簡便)。
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeGroup "maven.modrinth"
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // ModularRouters (desht/ModularRouters, Modrinthプロジェクトslug "modular-routers")。
+    // バージョン番号はgradle.propertiesのmodularrouters_versionを参照
+    // (2026-07-15時点でのMC1.20.1/Forge向け最新リリースを確認して設定済み)。
+    implementation fg.deobf("maven.modrinth:modular-routers:${modularrouters_version}")
+}
+
+// 【重要】日本語コメント・日本語文字列を含むソースをWindowsでコンパイルする際、javacが
+// デフォルトでWindowsのANSIコードページ(windows-31j等)を使ってしまい、大量の
+// 「エンコーディングにマップできません」エラーになるのを防ぐ(AE2CraftPriority開発で判明)。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    // 【重要】mod_descriptionなど日本語を含むgradle.propertiesの値をmods.tomlへexpand()で
+    // 埋め込む際、Windowsのデフォルト文字コードで処理され文字化けするのを防ぐ
+    // (↑のJavaCompileの設定とは別物なので、両方セットで入れる必要がある)。
+    filteringCharset = 'UTF-8'
+
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version, forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties + [project: project]
+    }
+}

@@ -1,0 +1,24 @@
+{
+  "block.fluidrouters.fluid_router": "FluidModularRouter",
+  "item.fluidrouters.fluid_puller_module": "FluidPullerModule",
+  "item.fluidrouters.fluid_sender_module": "FluidSenderModule",
+  "item.fluidrouters.fluid_puller_module_2": "FluidPullerModule II",
+  "item.fluidrouters.fluid_sender_module_2": "FluidSenderModule II",
+  "item.fluidrouters.fluid_sender_module_3": "FluidSenderModule III",
+  "item.fluidrouters.fluid_distributor_module": "FluidDistributerModule",
+  "item.fluidrouters.tank_upgrade": "TankUpgrade",
+  "item.fluidrouters.balancer_augment": "Balancer Augment",
+  "item.fluidrouters.fluid_void_module": "Fluid Void Module",
+  "itemGroup.fluidrouters": "Fluid Routers",
+  "gui.fluidrouters.tank.capacity": "最大容量: %s",
+
+  "tooltip.fluidrouters.fluid_puller_module": "ModularRoutersの実クラス(FluidModule1)を継承した正規モジュール。新規作成時はIN(吸い込み)側に設定されているが、本家のGUIでいつでも切り替えられる。ModularRoutersのRouterに挿すと本家の実行パイプラインでそのまま動作する。",
+  "tooltip.fluidrouters.fluid_sender_module": "ModularRoutersの実クラス(FluidModule1)を継承した正規モジュール。新規作成時はOUT(送出)側に設定されている。",
+  "tooltip.fluidrouters.fluid_puller_module_2": "ModularRoutersの実クラス(FluidModule2)を継承した正規モジュール。スニーク+右クリックで同一ディメンション内の遠隔ターゲットを設定できる(射程制限あり)。",
+  "tooltip.fluidrouters.fluid_sender_module_2": "ModularRoutersの実クラス(FluidModule2)を継承した正規モジュール。スニーク+右クリックで同一ディメンション内の遠隔ターゲットを設定できる(射程制限あり)。",
+  "tooltip.fluidrouters.fluid_sender_module_3": "ModularRoutersの実クラス(FluidModule2)を継承し、本家SenderModule3と同じ手法で射程・ディメンション制限を撤廃した正規モジュール(ターゲットのチャンクロードは必要)。",
+  "tooltip.fluidrouters.fluid_distributor_module": "ModularRoutersには対応物が存在しない、本アドオン独自のCompiledModule拡張。ルーター隣接6方向をラウンドロビンで巡回し、液体を分配(OUT)または収集(IN)する。",
+  "tooltip.fluidrouters.tank_upgrade": "ModularRoutersには対応物が存在しない、本アドオン独自の新規アップグレード。Speed/Stack等と同じアップグレードスロットを共有する。1個につきこのルーターの内部タンク容量を1000mB増加させる(最大56個まで)。取り除いて容量が縮んだ場合、新しい上限を超えた分の液体は破棄される。本家の「Fluid Transfer Upgrade」(転送レートのみに影響し、タンク容量とは無関係)とは別のアイテム。",
+  "tooltip.fluidrouters.balancer_augment": "FluidDistributerModule専用、かつストラテジーがRound Robinの時のみ有効。1tickごとに1ターゲットへまとめて送るのではなく、接続中の全ターゲットの充填率が均等に近づくよう液体を分散(または吸収)する。",
+  "tooltip.fluidrouters.fluid_void_module": "ModularRoutersの実クラス(Void Module)を継承し、アイテムバッファではなくこのルーターの内部タンクから直接液体を吸収・破棄するよう再実装した正規モジュール。フィルター(スマートフィルター含む)とRegulator Augmentを尊重する。"
+}

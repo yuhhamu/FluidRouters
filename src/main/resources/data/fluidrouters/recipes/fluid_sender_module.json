@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IBI",
+    " R "
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "B": { "item": "minecraft:bucket" },
+    "R": { "item": "minecraft:redstone" }
+  },
+  "result": { "item": "fluidrouters:fluid_sender_module", "count": 1 }
+}

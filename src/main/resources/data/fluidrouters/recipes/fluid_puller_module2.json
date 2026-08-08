@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GPG",
+    " G "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "P": { "item": "fluidrouters:fluid_puller_module" }
+  },
+  "result": { "item": "fluidrouters:fluid_puller_module_2", "count": 1 }
+}

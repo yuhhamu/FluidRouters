@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GSG",
+    " G "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_ingot" },
+    "S": { "item": "fluidrouters:fluid_sender_module" }
+  },
+  "result": { "item": "fluidrouters:fluid_sender_module_2", "count": 1 }
+}

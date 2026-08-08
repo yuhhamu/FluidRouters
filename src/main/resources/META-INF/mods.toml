@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# FluidRoutersはModularRoutersの正規アドオン。実体は一部クラス(モジュール・アップグレード・
+# コンパイル済みモジュール)を本家のパッケージ/クラスから直接継承・参照しているため必須依存。
+[[dependencies.${mod_id}]]
+    modId="modularrouters"
+    mandatory=true
+    versionRange="[12.0,)"
+    ordering="AFTER"
+    side="BOTH"

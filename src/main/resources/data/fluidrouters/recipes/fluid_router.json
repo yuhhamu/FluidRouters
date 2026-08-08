@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IBI",
+    "BHB",
+    "IBI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "B": { "item": "minecraft:bucket" },
+    "H": { "item": "minecraft:hopper" }
+  },
+  "result": { "item": "fluidrouters:fluid_router", "count": 1 }
+}

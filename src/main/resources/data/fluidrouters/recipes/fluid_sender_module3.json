@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " D ",
+    "DSD",
+    " D "
+  ],
+  "key": {
+    "D": { "item": "minecraft:diamond" },
+    "S": { "item": "fluidrouters:fluid_sender_module_2" }
+  },
+  "result": { "item": "fluidrouters:fluid_sender_module_3", "count": 1 }
+}

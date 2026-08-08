@@ -1,0 +1,6 @@
+{
+  "parent": "fluidrouters:block/fluid_router",
+  "textures": {
+    "front": "fluidrouters:block/fluid_router_front_active"
+  }
+}
