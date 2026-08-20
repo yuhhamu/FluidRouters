@@ -1,8 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "modularrouters:item/module/module_layer0",
-    "layer1": "modularrouters:item/module/module_layer1",
-    "layer2": "modularrouters:item/module/fluid_module_2"
+    "layer0": "fluidrouters:item/fluid_sender_module_3"
   }
 }
