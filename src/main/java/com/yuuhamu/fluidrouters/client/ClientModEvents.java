@@ -8,6 +8,7 @@ import com.yuuhamu.fluidrouters.client.screen.module.FluidRouterFluidModuleScree
 import com.yuuhamu.fluidrouters.client.screen.module.FluidDistributorModuleScreen;
 import com.yuuhamu.fluidrouters.registry.ModBlockEntities;
 import com.yuuhamu.fluidrouters.registry.ModBlocks;
+import com.yuuhamu.fluidrouters.registry.ModItems;
 import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import me.desht.modularrouters.client.render.blockentity.ModularRouterBER;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -134,5 +135,26 @@ public class ClientModEvents {
             }
             return 0xFFFFFF;
         }, ModBlocks.FLUID_ROUTER.get());
+    }
+
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        net.minecraft.world.level.ItemLike[] items = new net.minecraft.world.level.ItemLike[]{
+            ModItems.FLUID_PULLER_MODULE.get(),
+            ModItems.FLUID_PULLER_MODULE_2.get(),
+            ModItems.FLUID_SENDER_MODULE.get(),
+            ModItems.FLUID_SENDER_MODULE_2.get(),
+            ModItems.FLUID_SENDER_MODULE_3.get(),
+            ModItems.FLUID_DISTRIBUTOR_MODULE.get(),
+            ModItems.FLUID_VOID_MODULE.get()
+        };
+        event.register((stack, tintIndex) -> {
+            if (tintIndex == 1) {
+                if (stack.getItem() instanceof me.desht.modularrouters.core.ModItems.ITintable t) {
+                    return t.getItemTint().getRGB();
+                }
+            }
+            return 0xFFFFFF;
+        }, items);
     }
 }

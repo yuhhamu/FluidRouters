@@ -2,6 +2,7 @@ package com.yuuhamu.fluidrouters.item.module;
 
 import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule2;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
+import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.container.ModuleMenu;
 import me.desht.modularrouters.item.module.FluidModule1.FluidDirection;
 import me.desht.modularrouters.item.module.FluidModule2;
@@ -19,6 +20,14 @@ import java.util.List;
  * 射程やターゲット検証など本家のTargetedModule/IRangedModuleのロジックをそのまま利用する。
  */
 public class FluidPullerModule2 extends FluidModule2 {
+
+    private static final TintColor TINT_COLOR = new TintColor(128, 128, 255);
+
+    @Override
+    public TintColor getItemTint() {
+        return TINT_COLOR;
+    }
+
 
     /** {@link FluidPullerModule#FluidPullerModule()}のコメント参照。 */
     public FluidPullerModule2() {

@@ -2,6 +2,7 @@ package com.yuuhamu.fluidrouters.item.module;
 
 import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule1;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
+import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.container.ModuleMenu;
 import me.desht.modularrouters.item.module.FluidModule1;
 import me.desht.modularrouters.logic.compiled.CompiledFluidModule1;
@@ -25,6 +26,14 @@ import java.util.List;
  * ものがそのまま開く。
  */
 public class FluidPullerModule extends FluidModule1 {
+
+    private static final TintColor TINT_COLOR = new TintColor(192, 192, 255);
+
+    @Override
+    public TintColor getItemTint() {
+        return TINT_COLOR;
+    }
+
 
     /**
      * 【2026-07-20】本家コンパイラ(CompiledFluidModule1::new、NBTのMaxTransfer値をそのまま使う)を
