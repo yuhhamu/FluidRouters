@@ -1,5 +1,6 @@
 package com.yuuhamu.fluidrouters;
 
+import com.yuuhamu.fluidrouters.config.FluidRoutersConfig;
 import com.yuuhamu.fluidrouters.registry.ModBlockEntities;
 import com.yuuhamu.fluidrouters.registry.ModBlocks;
 import com.yuuhamu.fluidrouters.registry.ModCreativeTabs;
@@ -7,7 +8,9 @@ import com.yuuhamu.fluidrouters.registry.ModItems;
 import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 /**
@@ -31,5 +34,7 @@ public class FluidRoutersMod {
         ModCreativeTabs.REGISTRY.register(modEventBus);
 
         PacketHandler.register();
+
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FluidRoutersConfig.SPEC);
     }
 }

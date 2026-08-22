@@ -13,8 +13,11 @@ import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import me.desht.modularrouters.client.render.blockentity.ModularRouterBER;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import me.desht.modularrouters.block.tile.ICamouflageable;
 import net.minecraftforge.api.distmarker.Dist;
@@ -50,9 +53,45 @@ public class ClientModEvents {
             MenuScreens.register(ModMenuTypes.FLUID_MODULE_MENU.get(), FluidRouterFluidModuleScreen::new);
 
             MenuScreens.register(ModMenuTypes.FLUID_DISTRIBUTOR_MENU.get(), FluidDistributorModuleScreen::new);
+
+            registerItemModelOverrides();
         });
 
         MinecraftForge.EVENT_BUS.register(FluidBeamHaloRenderer.class);
+    }
+
+    /**
+     * 【2026-08-22 Pull/Pushアイコン切替】本家DistributorModuleは、アイテムスタックの
+     * NBT({@code stack.getTagElement("modularrouters")}配下の真偽値{@code "Pulling"})に応じて
+     * {@code distributor_module}/{@code distributor_module_pull}の2種のモデルを切り替える
+     * カスタムアイテムプロパティ({@code modularrouters:mode})を、本家自身の
+     * {@code ModItems.DISTRIBUTOR_MODULE}インスタンスにのみ登録している
+     * ({@code me.desht.modularrouters.client.ClientSetup#registerItemModelOverrides}参照)。
+     * 別インスタンスである本アドオンの{@link ModItems#FLUID_DISTRIBUTOR_MODULE}には
+     * この登録が及ばないため、本MODが常にpush用アイコン(layer2既定テクスチャ)のまま
+     * 固定表示されていた(Pull/Push状態はNBT上では本家と同じ仕組みでちゃんと切り替わっている
+     * ため、切り替わらないのは見た目だけの問題)。
+     *
+     * {@link FluidDistributorModuleScreen}は本家の実{@code DistributorModuleScreen}を継承しており
+     * Pull/Push切替ボタンはそのままNBTの{@code "Pulling"}フラグを書き換えるため、読み取り側も
+     * 本家と全く同じNBTパス(stack.getTagElement("modularrouters").getBoolean("Pulling"))を
+     * そのまま流用すればよい。本アドオン独自の名前空間({@code fluidrouters:mode})でアイテム
+     * プロパティを登録し、対応するオーバーライドモデル
+     * ({@code assets/fluidrouters/models/item/fluid_distributor_module.json}の
+     * {@code overrides}配列)から参照する。
+     */
+    private static void registerItemModelOverrides() {
+        ItemProperties.register(ModItems.FLUID_DISTRIBUTOR_MODULE.get(), new ResourceLocation(FluidRoutersMod.MODID, "mode"),
+                (stack, world, entity, seed) -> {
+                    if (entity == null) {
+                        return 0.0f;
+                    }
+                    CompoundTag compound = stack.getTagElement("modularrouters");
+                    if (compound == null) {
+                        return 0.0f;
+                    }
+                    return compound.getBoolean("Pulling") ? 1.0f : 0.0f;
+                });
     }
 
     /**

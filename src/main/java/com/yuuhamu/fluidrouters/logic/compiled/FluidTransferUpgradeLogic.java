@@ -1,6 +1,7 @@
 package com.yuuhamu.fluidrouters.logic.compiled;
 
 import com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity;
+import com.yuuhamu.fluidrouters.config.FluidRoutersConfig;
 import com.yuuhamu.fluidrouters.network.FluidItemBeamMessage;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
@@ -53,15 +54,13 @@ import java.util.function.BooleanSupplier;
  * 中身が全く同じコードだった(コピペ重複)。ターゲット確認・面判定・IFluidHandler容量確認・
  * 本家実行・ビーム追加、という一連の流れを{@link #executeFluidTransfer}へ1箇所に集約し、
  * 両クラスはこれを呼ぶだけにした。
+ *
+ * 【2026-08-22 config連動】転送量の基本値・Stack Upgrade倍率上限は、以前は本クラスに
+ * ハードコードされたJava定数だったが、既知の制限「正確なconfig連動の転送レート数値」に
+ * 対応するため{@link FluidRoutersConfig}経由の設定値に変更した。既定値はこれまでの
+ * ハードコード値(基本1000mB、Stack Upgrade上限6段=64倍)と完全に一致する。
  */
 public final class FluidTransferUpgradeLogic {
-
-    private static final int BASE_TRANSFER_MB = 1000;
-    /**
-     * 本家の{@code itemsPerTick = 1 << Math.min(6, getUpgradeCount(STACK_UPGRADE))}と同じ上限
-     * (Stack Upgrade 6枚で頭打ち、2^6=64倍)に合わせる。
-     */
-    private static final int MAX_STACK_UPGRADE_COUNT = 6;
 
     private static final Field COMPILER_FIELD;
 
@@ -100,11 +99,15 @@ public final class FluidTransferUpgradeLogic {
         }
     }
 
-    /** 基本値1000mB × ルーターのStack Upgrade段数に応じた倍率(2^n、Stack Upgrade 6枚で64倍が上限)。 */
+    /**
+     * config値{@code fluidTransfer.baseTransferRateMb} × ルーターのStack Upgrade段数に応じた
+     * 倍率(2^n、{@code fluidTransfer.maxStackUpgradeExponent}段で頭打ち)。
+     */
     public static int computeMaxTransfer(ModularRouterBlockEntity router) {
         int n = router == null ? 0 : router.getUpgradeCount(ModItems.STACK_UPGRADE.get());
-        int multiplier = 1 << Math.min(n, MAX_STACK_UPGRADE_COUNT);
-        return BASE_TRANSFER_MB * multiplier;
+        int maxExponent = FluidRoutersConfig.MAX_STACK_UPGRADE_EXPONENT.get();
+        int multiplier = 1 << Math.min(n, maxExponent);
+        return FluidRoutersConfig.BASE_TRANSFER_RATE_MB.get() * multiplier;
     }
 
     /**

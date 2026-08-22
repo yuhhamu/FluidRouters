@@ -1,5 +1,6 @@
 package com.yuuhamu.fluidrouters.block.entity;
 
+import com.yuuhamu.fluidrouters.config.FluidRoutersConfig;
 import com.yuuhamu.fluidrouters.menu.FluidRouterMenu;
 import com.yuuhamu.fluidrouters.network.FluidRouterTankSyncMessage;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
@@ -55,8 +56,17 @@ import javax.annotation.Nullable;
  */
 public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
 
-    /** タンクの基礎容量(mB)。TankUpgradeが1個も無い状態での容量(8バケツ分)。 */
-    public static final int BASE_TANK_CAPACITY = 8000;
+    /**
+     * タンクの基礎容量(mB)。TankUpgradeが1個も無い状態での容量。
+     * 【2026-08-22 config連動】以前は{@code public static final int BASE_TANK_CAPACITY = 8000}という
+     * ハードコード定数だったが、既知の制限「正確なconfig連動の転送レート数値」に対応するため
+     * {@link FluidRoutersConfig}経由の設定値({@code tank.baseTankCapacityMb}、既定値8000で以前と同じ)
+     * に変更した。このフィールドを直接参照していたのは本クラス内のみ(コンストラクタでの
+     * {@link FluidTank}初期化と{@link #recalcTankCapacity()})だったため、他クラスへの影響はない。
+     */
+    public static int getBaseTankCapacity() {
+        return FluidRoutersConfig.BASE_TANK_CAPACITY_MB.get();
+    }
 
     /**
      * 【2026-07-20 TankUpgrade実装】ユーザー要望の新規アップグレードアイテム
@@ -65,17 +75,25 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
      * 「Fluid Transfer Upgrade」。転送レート上限のみに影響しタンク容量とは無関係、
      * 本家側のスタック上限は35)とは全く別の、このアドオン独自のアイテム。
      * 本家の他のアップグレード(Speed/Stack等)と全く同様に既存のアップグレードスロットに
-     * 挿して使う(専用スロットは用意しない)。1個につきタンク容量を1000mB増加させる
-     * (最大56個、+56000mB)。
+     * 挿して使う(専用スロットは用意しない)。1個につきタンク容量を増加させる
+     * (既定: 最大56個、1個につき+1000mB)。
+     *
+     * 【2026-08-22 config連動】{@link #getBaseTankCapacity()}と同様、以前のハードコード定数
+     * (MAX_TANK_UPGRADES=56, MB_PER_TANK_UPGRADE=1000)を{@link FluidRoutersConfig}経由に変更した。
      */
-    public static final int MAX_TANK_UPGRADES = 56;
-    public static final int MB_PER_TANK_UPGRADE = 1000;
+    public static int getMaxTankUpgrades() {
+        return FluidRoutersConfig.MAX_TANK_UPGRADES.get();
+    }
+
+    public static int getMbPerTankUpgrade() {
+        return FluidRoutersConfig.MB_PER_TANK_UPGRADE.get();
+    }
 
     private static final String NBT_TANK = "FluidRoutersTank";
     /** タンクの現在容量(mB)。同期メッセージ/ブロック更新タグに相乗りさせるためのNBTキー。 */
     public static final String NBT_TANK_CAPACITY = "FluidRoutersTankCapacity";
 
-    private final FluidTank tank = new FluidTank(BASE_TANK_CAPACITY) {
+    private final FluidTank tank = new FluidTank(getBaseTankCapacity()) {
         @Override
         protected void onContentsChanged() {
             setChanged();
@@ -128,13 +146,13 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
      * で決定している。
      *
      * このFluidRoutersアドオンは転送量を独自方式(module本体のStack Augment段数 ×
-     * 基本1000mB、{@link com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic#computeMaxTransfer}参照)で
-     * 完全に制御する設計であり、本家の別レート制限に横から量を削られると
-     * 「SpeedUpgradeを付けるほど一回の転送量が減る」「StackAugmentを増やしても
-     * 反映されない(小さいallowanceでmin側が勝つ)」という、ユーザー要望と矛盾する挙動になる。
-     * そのため許容量を常に無制限として返し、本家のレート制限を完全にバイパスする。
-     * これによりSpeedUpgradeは(本家のtickRate経由の)実行頻度にのみ影響し、転送量は
-     * 常に{@link com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic}側のStack Augment倍率だけで決まるようになる。
+     * 基本値、{@link com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic#computeMaxTransfer}参照。
+     * 基本値・段数上限は{@link FluidRoutersConfig}で調整可能)で完全に制御する設計であり、
+     * 本家の別レート制限に横から量を削られると「SpeedUpgradeを付けるほど一回の転送量が減る」
+     * 「StackAugmentを増やしても反映されない(小さいallowanceでmin側が勝つ)」という、
+     * ユーザー要望と矛盾する挙動になる。そのため許容量を常に無制限として返し、本家の
+     * レート制限を完全にバイパスする。これによりSpeedUpgradeは(本家のtickRate経由の)
+     * 実行頻度にのみ影響し、転送量は常にStack Augment倍率だけで決まるようになる。
      */
     @Override
     public int getCurrentFluidTransferAllowance(FluidModule1.FluidDirection dir) {
@@ -168,7 +186,7 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
      * getUpgradeSlotCount()のオーバーライドや自前でのスロット走査は不要)。
      */
     private int countTankUpgrades() {
-        return Math.min(getUpgradeCount(ModItems.TANK_UPGRADE.get()), MAX_TANK_UPGRADES);
+        return Math.min(getUpgradeCount(ModItems.TANK_UPGRADE.get()), getMaxTankUpgrades());
     }
 
     /**
@@ -177,7 +195,7 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
      * 容量が実際に変化した場合のみ、ブロック更新+明示的な同期パケットでクライアントへ伝える。
      */
     private void recalcTankCapacity() {
-        int newCapacity = BASE_TANK_CAPACITY + countTankUpgrades() * MB_PER_TANK_UPGRADE;
+        int newCapacity = getBaseTankCapacity() + countTankUpgrades() * getMbPerTankUpgrade();
         if (newCapacity == tank.getCapacity()) {
             return;
         }
