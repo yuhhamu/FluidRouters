@@ -114,10 +114,6 @@ public class FluidBeamHaloRenderer {
         int r = (e.color >> 16) & 0xFF;
         int g = (e.color >> 8) & 0xFF;
         int b = e.color & 0xFF;
-        // 【2026-07-21】ユーザー要望により「太く・薄く」に調整。中心のベース色(本家の細いビーム、
-        // FluidRenderTypes.HALO_LINE(線幅26)より明るい/太くない)が芯のように見えるよう、
-        // ハロー側は本家のBEAM_LINE_THICK(線幅10)よりずっと太い専用RenderTypeを使い、
-        // アルファもかなり低くして控えめな輪郭にする。
         int alpha = 45;
 
         double len = e.start.distanceTo(e.end);

@@ -68,11 +68,9 @@ public class FluidRouterMenu extends AbstractContainerMenu {
         super(ModMenuTypes.FLUID_ROUTER_MENU.get(), windowId);
         this.router = router;
 
-        // プレイヤーのホットバー
         for (int x = 0; x < 9; x++) {
             addSlot(new Slot(invPlayer, x, HOTBAR_XPOS + SLOT_SPACING * x, HOTBAR_YPOS));
         }
-        // プレイヤーのメインインベントリ
         for (int y = 0; y < 3; y++) {
             for (int x = 0; x < 9; x++) {
                 int slotNumber = 9 + y * 9 + x;
@@ -81,16 +79,13 @@ public class FluidRouterMenu extends AbstractContainerMenu {
             }
         }
 
-        // ルーターのモジュール(バッファのアイテムスロットはタンク化により廃止)
         for (int slot = 0; slot < router.getModuleSlotCount(); slot++) {
             addSlot(new InstalledModuleSlot(router.getModules(), slot, MODULE_XPOS + slot * SLOT_SPACING, MODULE_YPOS));
         }
-        // ルーターのアップグレード
         for (int slot = 0; slot < router.getUpgradeSlotCount(); slot++) {
             addSlot(new SlotItemHandler(router.getUpgrades(), slot, UPGRADE_XPOS + slot * SLOT_SPACING, UPGRADE_YPOS));
         }
 
-        // 本家同様、energyの量だけは router.trackedEnergy(本家実装そのもの)でContainerData同期する
         addDataSlots(router.trackedEnergy);
     }
 
@@ -121,7 +116,6 @@ public class FluidRouterMenu extends AbstractContainerMenu {
         ItemStack copyOfSourceStack = sourceStack.copy();
 
         if (sourceSlotIndex < TE_FIRST_SLOT) {
-            // vanilla側のスロット → ルーター側へマージ
             if (sourceStack.getItem() instanceof ModuleItem) {
                 if (!moveItemStackTo(sourceStack, TE_FIRST_SLOT + MODULE_SLOT_START, TE_FIRST_SLOT + MODULE_SLOT_END + 1, false)) {
                     return ItemStack.EMPTY;
@@ -131,12 +125,9 @@ public class FluidRouterMenu extends AbstractContainerMenu {
                     return ItemStack.EMPTY;
                 }
             } else {
-                // バッファのアイテムスロットはタンク化により廃止したため、
-                // モジュール/アップグレード以外のアイテムは移動先が無い
                 return ItemStack.EMPTY;
             }
         } else if (sourceSlotIndex <= TE_LAST_SLOT) {
-            // ルーター側のスロット → プレイヤーインベントリへマージ
             if (!moveItemStackTo(sourceStack, 0, TE_FIRST_SLOT - 1, false)) {
                 return ItemStack.EMPTY;
             }

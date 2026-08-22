@@ -20,9 +20,7 @@ public class FluidRoutersMod {
 
     public static final String MODID = "fluidrouters";
 
-    @SuppressWarnings("removal") // FMLJavaModLoadingContext#get()はForge 47.4.6時点ではまだ動作するが、
-    // 将来のForgeバージョンで削除される可能性のあるAPIとして警告付きで残っている。
-    // (このバージョンでは正式に動作確認済みのため、警告のみ抑制しビルドを妨げないようにする)
+    @SuppressWarnings("removal")
     public FluidRoutersMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 

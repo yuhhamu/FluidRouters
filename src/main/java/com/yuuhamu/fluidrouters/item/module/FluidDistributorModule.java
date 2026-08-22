@@ -1,3 +1,6 @@
+// Adapted from ModularRouters' me.desht.modularrouters.item.module.DistributorModule
+// (MIT License, Copyright (c) 2016 Des Herriott). See LICENSE-THIRD-PARTY.md for details.
+
 package com.yuuhamu.fluidrouters.item.module;
 
 import com.google.common.collect.ImmutableList;
@@ -70,7 +73,7 @@ public class FluidDistributorModule extends SenderModule2 {
 
     @Override
     protected int getMaxTargets() {
-        return 8; // 本家DistributorModuleと同じ
+        return 8;
     }
 
     /**
@@ -89,7 +92,7 @@ public class FluidDistributorModule extends SenderModule2 {
 
     @Override
     public int getRenderColor(int index) {
-        return -2135883888; // 本家DistributorModuleと同じ色
+        return -2135883888;
     }
 
     @Override

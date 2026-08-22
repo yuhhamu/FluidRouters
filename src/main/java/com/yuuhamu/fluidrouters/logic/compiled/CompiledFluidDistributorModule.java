@@ -1,3 +1,6 @@
+// Adapted from ModularRouters' me.desht.modularrouters.logic.compiled.CompiledDistributorModule
+// (MIT License, Copyright (c) 2016 Des Herriott). See LICENSE-THIRD-PARTY.md for details.
+
 package com.yuuhamu.fluidrouters.logic.compiled;
 
 import com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity;
@@ -103,7 +106,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     private static double distSq(ModuleTarget t, ModularRouterBlockEntity router) {
         double d = t.gPos.pos().distSqr(router.getBlockPos());
         if (!t.isSameWorld(router.getLevel())) {
-            d += 100_000_000; // same cross-dimension penalty as the real mod
+            d += 100_000_000;
         }
         return d;
     }
@@ -129,7 +132,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     /** Real getEffectiveTarget() strategy-resolution logic, ported as-is. */
     private ModuleTarget pickTarget(FluidRouterBlockEntity router) {
         int n = targets.size();
-        if (n == 1) return targets.get(0); // same degenerate case as the real mod
+        if (n == 1) return targets.get(0);
 
         switch (strategy) {
             case ROUND_ROBIN -> {
@@ -179,8 +182,8 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
 
         if (regulationAmount > 0) {
             int tankLevel = tank.getFluidInTank(0).getAmount();
-            if (!pulling && tankLevel <= regulationAmount) return false; // Push: stop once our own tank drops to/below the regulation amount
-            if (pulling && tankLevel >= regulationAmount) return false;  // Pull: stop once our own tank rises to/above the regulation amount
+            if (!pulling && tankLevel <= regulationAmount) return false;
+            if (pulling && tankLevel >= regulationAmount) return false;
         }
 
         FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
@@ -198,10 +201,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         FluidTransferUpgradeLogic.addFluidBeam(router, target.gPos.pos(), moved, direction);
         return true;
     }
-
-    // ---------------------------------------------------------------------
-    // Balancer Augment: level-balancing distribution across all targets.
-    // ---------------------------------------------------------------------
 
     /** Per-target snapshot used only while computing the balanced distribution for one execute() call. */
     private record TargetInfo(ModuleTarget target, IFluidHandler handler, long amount, long capacity) {
@@ -231,7 +230,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         Fluid referenceFluid = null;
         if (!pulling) {
             FluidStack ourFluid = tank.getFluidInTank(0);
-            if (ourFluid.isEmpty()) return false; // nothing in our tank to push
+            if (ourFluid.isEmpty()) return false;
             referenceFluid = ourFluid.getFluid();
         }
 
@@ -260,14 +259,13 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
                     if (!filter.testFluid(heldFluid)) continue;
                     referenceFluid = heldFluid;
                 } else if (heldFluid != referenceFluid) {
-                    continue; // holds an incompatible fluid; leave it out of this tick's balancing
+                    continue;
                 }
             }
             infos.add(new TargetInfo(t, h, amount, capacity));
         }
 
         if (infos.size() < 2 || referenceFluid == null) {
-            // Not enough eligible targets to meaningfully balance (or nothing to collect).
             return false;
         }
 
@@ -283,7 +281,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
                 : Math.min(budget, tank.getFluidInTank(0).getAmount());
         if (budget <= 0) return false;
 
-        // Sort so index 0 is "most in need" (push: emptiest target; pull: fullest target).
         List<TargetInfo> sorted = new ArrayList<>(infos);
         if (pulling) {
             sorted.sort(Comparator.comparingDouble(ti -> 1.0 - ti.fraction()));

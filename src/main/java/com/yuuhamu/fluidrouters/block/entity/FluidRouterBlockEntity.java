@@ -81,9 +81,6 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
             setChanged();
             if (level != null && !level.isClientSide) {
                 level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), 3);
-                // ブロック更新への相乗り(getUpdateTag/handleUpdateTag)だけでは、GUIを開いたまま
-                // 外部Capability(パイプ等)経由で少量ずつ変化するケースの反映が確実でなかったため、
-                // 変化の都度、明示的な同期パケットを追いトラッキング中の全クライアントへ送る。
                 CompoundTag tag = tank.writeToNBT(new CompoundTag());
                 tag.putInt(NBT_TANK_CAPACITY, tank.getCapacity());
                 PacketHandler.NETWORK.send(
@@ -159,7 +156,6 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
      */
     @Override
     public void transferredFluid(int amount, FluidModule1.FluidDirection dir) {
-        // 意図的に何もしない(上記コメント参照)。
     }
 
     /**

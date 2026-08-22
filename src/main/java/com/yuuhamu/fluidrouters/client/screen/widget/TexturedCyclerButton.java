@@ -37,7 +37,8 @@ public abstract class TexturedCyclerButton<T extends Enum<T>> extends TexturedBu
             b = len - 1;
         }
 
-        //noinspection unchecked
-        state = (T) state.getClass().getEnumConstants()[b];
+        @SuppressWarnings("unchecked")
+        T newState = (T) state.getClass().getEnumConstants()[b];
+        state = newState;
     }
 }

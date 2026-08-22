@@ -91,14 +91,12 @@ public class FluidItemBeamMessage {
             if (level == null || !(level.getBlockEntity(routerPos) instanceof ModularRouterBlockEntity router)) {
                 return;
             }
-            // 中心: 本家の仕組みそのままで、方向ベース色(Pull=青/Send=緑)のみのビーム。
             BeamData data = new BeamData(duration, targetPos, baseColor);
             if (reversed) {
                 data = data.reverseItems();
             }
             router.addItemBeam(data);
 
-            // 周囲: 液体の特徴色をまとわせた、独自のハロー線(FluidBeamHaloRenderer参照)。
             if (fluidId != null) {
                 Fluid fluid = ForgeRegistries.FLUIDS.getValue(fluidId);
                 if (fluid != null && fluid != Fluids.EMPTY) {

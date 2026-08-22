@@ -160,8 +160,8 @@ public final class FluidTransferUpgradeLogic {
      * 呼ばれる)では計算しない。ベース色と液体ID(レジストリ名)だけを{@link FluidItemBeamMessage}に
      * 乗せて送り、実際のブレンド計算はクライアント側の{@code FluidItemBeamMessage#handle()}で行う。
      */
-    public static final int PULL_BASE_COLOR = 0x2060FF; // 青(IN/Pull)
-    public static final int SEND_BASE_COLOR = 0x30C040; // 緑(OUT/Send)
+    public static final int PULL_BASE_COLOR = 0x2060FF;
+    public static final int SEND_BASE_COLOR = 0x30C040;
 
     /**
      * 【2026-07-20 アニメーション実装】本家の液体モジュール({@code CompiledFluidModule1}/2)は
@@ -238,15 +238,9 @@ public final class FluidTransferUpgradeLogic {
         BlockPos pos = target.gPos.pos();
         LazyOptional<IFluidHandler> cap = FluidUtil.getFluidHandler(level, pos, side);
         if (!cap.isPresent()) {
-            // ターゲットにIFluidHandler容量が無い(タンク/機械ではない)。
-            // 本家execute()はここで直接の液体設置/採取フォールバックへ進んでしまうため、
-            // 何もせずfalseで抜ける。
             return false;
         }
 
-        // 【2026-07-20 アニメーション実装】OUT方向は転送前(=送り出す液体)、IN方向は転送後
-        // (=受け取った液体)のタンク内容をビームの飛翔アイコンに使う。転送が実際に成功した
-        // 場合のみビームを追加する。
         FluidStack beforeFluid = peekTankFluid(router);
         boolean didWork = superExecute.getAsBoolean();
         if (didWork) {

@@ -47,25 +47,11 @@ public class ClientModEvents {
         event.enqueueWork(() -> {
             MenuScreens.register(ModMenuTypes.FLUID_ROUTER_MENU.get(), FluidRouterScreen::new);
 
-            // 本家Puller/Sender Mk1-3(FluidModule1/FluidModule2)の設定画面を、
-            // 送信量入力欄を廃止した独自実装に差し替える(2026-07-20ユーザー要望対応)。
-            // 【訂正】本家のModMenuTypes.FLUID_MENUをそのまま再登録すると
-            // MenuScreens.registerが二重登録とみなして例外を投げ起動クラッシュする
-            // (Map#putの戻り値がnullでない場合は必ずIllegalStateException、という仕様のため
-            // 「後から登録すれば上書きできる」という想定は誤りだった)。
-            // そのため本MOD独自のMenuType(ModMenuTypes.FLUID_MODULE_MENU)を新規登録し、
-            // それに対してのみ独自スクリーンを紐付ける
-            // (FluidPullerModule等のgetMenuType()もこちらを返すよう変更済み)。
             MenuScreens.register(ModMenuTypes.FLUID_MODULE_MENU.get(), FluidRouterFluidModuleScreen::new);
 
-            // 【2026-07-21】Distributorのフィルタスロットも液体アイコン表示に差し替えるため、
-            // 本家のDISTRIBUTOR_MENUではなく本MOD独自のFLUID_DISTRIBUTOR_MENUに独自スクリーンを紐付ける
-            // (ModMenuTypes.FLUID_DISTRIBUTOR_MENU/FluidDistributorModule.getMenuType()参照)。
             MenuScreens.register(ModMenuTypes.FLUID_DISTRIBUTOR_MENU.get(), FluidDistributorModuleScreen::new);
         });
 
-        // 【2026-07-21】本家ClientSetup#initEarly()がModuleTargetRenderer.classをForgeイベント
-        // バスに登録しているのと同じパターン。液体色ハローの静的@SubscribeEventハンドラを登録する。
         MinecraftForge.EVENT_BUS.register(FluidBeamHaloRenderer.class);
     }
 

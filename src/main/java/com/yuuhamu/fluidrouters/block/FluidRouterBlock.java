@@ -52,9 +52,6 @@ public class FluidRouterBlock extends ModularRouterBlock {
                                   InteractionHand hand, BlockHitResult hit) {
         if (!player.isSteppingCarefully() && level.getBlockEntity(pos) instanceof FluidRouterBlockEntity router) {
             if (router.isPermitted(player) && !level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-                // 本家ModularRouterBlock#useと同じく、GUIを開く直前に現在の設定(redstone/eco/energyDirection)を
-                // クライアントへ同期する。本家RouterSettingsMessageは本家自身のBlockEntityTypeへの
-                // typedルックアップを行うため使えず、代わりにuntyped版のFluidRouterSettingsMessageを送る。
                 PacketHandler.NETWORK.send(PacketDistributor.PLAYER.with(() -> serverPlayer),
                         new FluidRouterSettingsMessage(router));
                 NetworkHooks.openScreen(serverPlayer, router, pos);

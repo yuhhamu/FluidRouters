@@ -63,7 +63,6 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
     private static final int ENERGY_WIDTH = 40;
     private static final int ENERGY_HEIGHT = 6;
 
-    // 通常のアイテムスロット1個分のサイズに液体テクスチャを表示するだけのシンプル表示
     private static final int TANK_WIDTH = 16;
     private static final int TANK_HEIGHT = 16;
     private static final int TANK_BG_COLOR = 0xFF373737;
@@ -219,8 +218,6 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
 
-        // 本家AbstractMRContainerScreen#renderと同じく、ITooltipButtonを実装しているウィジェットが
-        // ホバーされていればそのgetTooltipLines()を描画する(バニラのsetTooltip()は使わない)。
         this.renderables.stream()
                 .filter(widget -> widget instanceof AbstractWidget aw && aw.isMouseOver(mouseX, mouseY) && widget instanceof ITooltipButton)
                 .findFirst()
