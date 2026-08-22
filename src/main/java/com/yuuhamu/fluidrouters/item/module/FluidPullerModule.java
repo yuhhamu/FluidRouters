@@ -14,14 +14,14 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * ModularRoutersの実クラス {@link FluidModule1} を正規に継承した「Puller」プリセット。
+ * ModularRoutersの実クラス {@link FluidModule1} を継承した「Puller」プリセット。
  *
  * FluidModule1自体はIN(吸い込み)/OUT(送出)を1アイテムで切り替えられる汎用モジュールだが、
  * 本家のRouter/CompiledFluidModule1のロジックを一切書き換えずにそのまま利用しつつ、
  * 「Puller」「Sender」という分かりやすい役割ごとにアイテムを分けたいという要望に応えるため、
  * 新規作成時のデフォルトNBTをIN側に初期化したプリセットとして実装している。
  *
- * 本家のRouterに挿しても、本家のCompiledModule実行パイプラインを通じて完全に正規の
+ * 本家のRouterに挿しても、本家のCompiledModule実行パイプラインを通じてそのまま同じ
  * 動作をする(独自の実行ロジックを一切持たない)。設定画面・フィルター・GUIも本家の
  * ものがそのまま開く。
  */

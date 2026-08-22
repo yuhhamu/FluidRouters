@@ -20,7 +20,7 @@ import net.minecraftforge.registries.RegistryObject;
  * FluidRoutersが追加するアイテム。
  *
  * モジュール類(Puller/Sender/Sender2/Sender3/Puller2/Distributor)は、本家ModularRoutersの
- * 実クラス(FluidModule1/FluidModule2/ModuleItem)を正規に継承した genuine な拡張であり、
+ * 実クラス(FluidModule1/FluidModule2/ModuleItem)を継承した拡張であり、
  * 本家のRouterに挿しても本家のCompiledModule実行パイプラインでそのまま動作する。
  *
  * アップグレード(Speed/Stack等)は独自実装を持たず、本家ModularRoutersが登録している

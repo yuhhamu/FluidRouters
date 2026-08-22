@@ -23,7 +23,7 @@ description='''${mod_description}'''
     ordering="NONE"
     side="BOTH"
 
-# FluidRoutersはModularRoutersの正規アドオン。実体は一部クラス(モジュール・アップグレード・
+# FluidRoutersはModularRoutersのアドオン。実体は一部クラス(モジュール・アップグレード・
 # コンパイル済みモジュール)を本家のパッケージ/クラスから直接継承・参照しているため必須依存。
 [[dependencies.${mod_id}]]
     modId="modularrouters"

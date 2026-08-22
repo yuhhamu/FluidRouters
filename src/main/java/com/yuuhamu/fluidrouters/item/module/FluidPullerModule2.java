@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Puller Mk2。実クラス {@link FluidModule2}(スニーク+右クリックで同一ディメンション内の
- * 遠隔ターゲットを設定できる、射程制限つきの版)を正規に継承した「Puller」プリセット。
+ * 遠隔ターゲットを設定できる、射程制限つきの版)を継承した「Puller」プリセット。
  * 射程やターゲット検証など本家のTargetedModule/IRangedModuleのロジックをそのまま利用する。
  */
 public class FluidPullerModule2 extends FluidModule2 {

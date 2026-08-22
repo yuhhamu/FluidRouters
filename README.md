@@ -6,7 +6,7 @@
 
 液体を転送する **FluidRouter** ブロックと、Sender / Puller / Distributor モジュールを追加するMOD。
 
-[ModularRouters](https://github.com/desht/ModularRouters)(desht作)の**正規アドオン**として実装されており、本家を必須依存とすることで、本家のRouterと同じ感覚でモジュールを設定・運用できる。FluidRouter自体は内部にタンク(8000mB)を持つ専用ブロックで、モジュールを挿すことで指定した方向・フィルター条件に従って液体を自動的に吸い込む/送り出すことができる。Sender/Pullerの上位モジュールでは離れた場所への遠隔転送も可能。DistributorモジュールではRound Robin/Random/Nearest First/Furthest Firstの4戦略で最大8ターゲットへ液体を分配・収集できる。
+[ModularRouters](https://github.com/desht/ModularRouters)(desht作)の**アドオン**として実装されており、本家を必須依存とすることで、本家のRouterと同じ感覚でモジュールを設定・運用できる。FluidRouter自体は内部にタンク(8000mB)を持つ専用ブロックで、モジュールを挿すことで指定した方向・フィルター条件に従って液体を自動的に吸い込む/送り出すことができる。Sender/Pullerの上位モジュールでは離れた場所への遠隔転送も可能。DistributorモジュールではRound Robin/Random/Nearest First/Furthest Firstの4戦略で最大8ターゲットへ液体を分配・収集できる。
 
 ## 必要なもの
 
@@ -47,7 +47,7 @@
 ## クレジット
 
 - 開発: yuuhamu
-- 本MODは[ModularRouters](https://github.com/desht/ModularRouters)(Des Herriott作)の正規アドオンであり、一部ファイルは本家のソースコードを直接移植している。移植元・ライセンスの詳細は [LICENSE-THIRD-PARTY.md](./LICENSE-THIRD-PARTY.md) を参照。
+- 本MODは[ModularRouters](https://github.com/desht/ModularRouters)(Des Herriott作)のアドオンであり、一部ファイルは本家のソースコードを直接移植している。移植元・ライセンスの詳細は [LICENSE-THIRD-PARTY.md](./LICENSE-THIRD-PARTY.md) を参照。
 
 ## ライセンス
 

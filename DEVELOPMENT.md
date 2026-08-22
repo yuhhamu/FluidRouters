@@ -1,18 +1,18 @@
 # FluidRouters 開発者向けドキュメント
 
-## アーキテクチャ:「正規拡張モジュール」と「模倣ブロック」
+## アーキテクチャ:「継承モジュール」と「模倣ブロック」
 
-今回のリクエスト「ModularRoutersのアドオンとして、本家のコードを利用する。モジュールは正規の拡張で進め、Routerブロックは可能な限り模倣したブロックにする」を実現するにあたり、以下の技術的制約が判明したため、その中で最大限「正規」を追求する設計にしている。
+今回のリクエスト「ModularRoutersのアドオンとして、本家のコードを利用する。モジュールは本家クラスを継承する形で進め、Routerブロックは可能な限り模倣したブロックにする」を実現するにあたり、以下の技術的制約が判明したため、その中で「本家クラスの直接継承」を最大限追求する設計にしている。
 
 ### 判明した制約
 
-- 本家の `CompiledModule#execute(ModularRouterBlockEntity router)` は、引数の型が本家の実BlockEntityクラスに**直接固定**されている(インターフェースではない)。そのため、別のBlockEntityクラス(本MODのFluidRouterBlockEntity)から本家の`execute()`を正規の手順で呼び出すことはできない。Mixin/ASMを使えば可能だが、本プロジェクトの方針として使用しない。
+- 本家の `CompiledModule#execute(ModularRouterBlockEntity router)` は、引数の型が本家の実BlockEntityクラスに**直接固定**されている(インターフェースではない)。そのため、別のBlockEntityクラス(本MODのFluidRouterBlockEntity)から本家の`execute()`を直接呼び出すことはできない。Mixin/ASMを使えば可能だが、本プロジェクトの方針として使用しない。
 - 本家のRouterは内部に液体タンクを持たず、個々の「バッファスロット」に入った液体コンテナアイテム(バケツ等)を介して液体を扱う。ユーザー要望の「タンクを持つ専用ブロック」とは設計が異なる。
 - 本家のGUI連携ヘルパー `MFLocator.moduleInRouter()` は実ModularRouterBlockEntity型に型チェックが固定されており、別ブロックのスロットからは使えない。
 
 ### 採用した設計
 
-**モジュール(正規拡張)**: `FluidPullerModule` / `FluidSenderModule` は本家の実クラス `me.desht.modularrouters.item.module.FluidModule1` を、`FluidPullerModule2` / `FluidSenderModule2` / `FluidSenderModule3` は本家の実クラス `FluidModule2` を、それぞれ正規に継承している。設定画面・フィルター・ツールチップは完全に本家のものをそのまま使う。`FluidDistributorModule` のみ、本家に液体版の対応物が存在しないため、本家の実`SenderModule2`(publicなカスタムcompilerコンストラクタを持つ)を正規継承し、本家の実GUI(`ModMenuTypes.DISTRIBUTOR_MENU` / `DistributorModuleScreen`)をそのまま流用することで、最大8ターゲット・4戦略(Round Robin/Random/Nearest First/Furthest First)・Pull/Push切替を本家同等に実装している。実行ロジックのみ独立クラス`CompiledFluidDistributorModule`(本家の`CompiledDistributorModule`のアルゴリズムを液体転送用に移植したもの)で行う。詳細は`LICENSE-THIRD-PARTY.md`とObsidianの`Knowledge/fluidrouters-distributor-full-reimplementation`を参照。
+**モジュール(本家クラス継承)**: `FluidPullerModule` / `FluidSenderModule` は本家の実クラス `me.desht.modularrouters.item.module.FluidModule1` を、`FluidPullerModule2` / `FluidSenderModule2` / `FluidSenderModule3` は本家の実クラス `FluidModule2` を、それぞれ継承している。設定画面・フィルター・ツールチップは完全に本家のものをそのまま使う。`FluidDistributorModule` のみ、本家に液体版の対応物が存在しないため、本家の実`SenderModule2`(publicなカスタムcompilerコンストラクタを持つ)を継承し、本家の実GUI(`ModMenuTypes.DISTRIBUTOR_MENU` / `DistributorModuleScreen`)をそのまま流用することで、最大8ターゲット・4戦略(Round Robin/Random/Nearest First/Furthest First)・Pull/Push切替を本家同等に実装している。実行ロジックのみ独立クラス`CompiledFluidDistributorModule`(本家の`CompiledDistributorModule`のアルゴリズムを液体転送用に移植したもの)で行う。詳細は`LICENSE-THIRD-PARTY.md`とObsidianの`Knowledge/fluidrouters-distributor-full-reimplementation`を参照。
 
 なお、本家の`CompiledModule#execute(ModularRouterBlockEntity router)`は引数型が本家の実BlockEntityクラスに固定されているため、いずれのモジュールも「本家のCompiled系クラスは設定を読み取るためだけに(router=nullで)構築し、実際の実行(液体転送)は自前の`FluidRouterBlockEntity`側で行う」という設計で統一している。
 
@@ -42,7 +42,7 @@
 
 ## ビルド方法
 
-正規のプロジェクト実体は`Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.20.1\`にある。`build.gradle`の依存関係(ModularRoutersのバージョン)は`gradle.properties`の`modularrouters_version`で管理しており、Modrinthのmavenプロキシ(`maven.modrinth:modular-routers:${modularrouters_version}`)経由で取得する。文字コード対策(`options.encoding = 'UTF-8'` / `filteringCharset = 'UTF-8'`)も織り込み済み。
+プロジェクト本体は`Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.20.1\`にある。`build.gradle`の依存関係(ModularRoutersのバージョン)は`gradle.properties`の`modularrouters_version`で管理しており、Modrinthのmavenプロキシ(`maven.modrinth:modular-routers:${modularrouters_version}`)経由で取得する。文字コード対策(`options.encoding = 'UTF-8'` / `filteringCharset = 'UTF-8'`)も織り込み済み。
 
 mc-moddev-mcp-server経由でのビルドを推奨する(`build_run`、Target: Forge 1.20.1)。手動でビルドする場合は、上記ディレクトリで`gradlew build`を実行する。
 

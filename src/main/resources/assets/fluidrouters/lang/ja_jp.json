@@ -12,13 +12,13 @@
   "itemGroup.fluidrouters": "フルイドルーター",
   "gui.fluidrouters.tank.capacity": "最大容量: %s",
 
-  "tooltip.fluidrouters.fluid_puller_module": "ModularRoutersの実際のFluidModule1クラスを正規に継承したモジュール。作成時はIN(吸込)がデフォルトだが、本家のGUIでいつでも切り替え可能。実際のRouterに設置すると、ModularRouters本来の実行パイプラインを通じて動作する。",
-  "tooltip.fluidrouters.fluid_sender_module": "ModularRoutersの実際のFluidModule1クラスを正規に継承したモジュール。作成時はOUT(送出)がデフォルト。",
-  "tooltip.fluidrouters.fluid_puller_module_2": "ModularRoutersの実際のFluidModule2クラスを正規に継承したモジュール。スニーク+右クリックでブロックを指定すると、同一ディメンション内の遠隔ターゲットを設定できる(範囲制限あり)。",
-  "tooltip.fluidrouters.fluid_sender_module_2": "ModularRoutersの実際のFluidModule2クラスを正規に継承したモジュール。スニーク+右クリックでブロックを指定すると、同一ディメンション内の遠隔ターゲットを設定できる(範囲制限あり)。",
-  "tooltip.fluidrouters.fluid_sender_module_3": "ModularRoutersの実際のFluidModule2クラスを正規に継承したモジュール。本家の実SenderModule3と同じ方法で範囲・ディメンション制限を解除している(対象チャンクがロードされている必要はある)。",
-  "tooltip.fluidrouters.fluid_distributor_module": "ModularRoutersの実際のSenderModule2クラスを正規に継承したモジュール。スニーク+右クリックで最大8個の遠隔ターゲットを指定し、戦略(ラウンドロビン/ランダム/最も近い順/最も遠い順)を選んで、それら全てへ液体を送出または引き込むことができる。",
+  "tooltip.fluidrouters.fluid_puller_module": "ModularRoutersの実際のFluidModule1クラスを継承したモジュール。作成時はIN(吸込)がデフォルトだが、本家のGUIでいつでも切り替え可能。実際のRouterに設置すると、ModularRouters本来の実行パイプラインを通じて動作する。",
+  "tooltip.fluidrouters.fluid_sender_module": "ModularRoutersの実際のFluidModule1クラスを継承したモジュール。作成時はOUT(送出)がデフォルト。",
+  "tooltip.fluidrouters.fluid_puller_module_2": "ModularRoutersの実際のFluidModule2クラスを継承したモジュール。スニーク+右クリックでブロックを指定すると、同一ディメンション内の遠隔ターゲットを設定できる(範囲制限あり)。",
+  "tooltip.fluidrouters.fluid_sender_module_2": "ModularRoutersの実際のFluidModule2クラスを継承したモジュール。スニーク+右クリックでブロックを指定すると、同一ディメンション内の遠隔ターゲットを設定できる(範囲制限あり)。",
+  "tooltip.fluidrouters.fluid_sender_module_3": "ModularRoutersの実際のFluidModule2クラスを継承したモジュール。本家の実SenderModule3と同じ方法で範囲・ディメンション制限を解除している(対象チャンクがロードされている必要はある)。",
+  "tooltip.fluidrouters.fluid_distributor_module": "ModularRoutersの実際のSenderModule2クラスを継承したモジュール。スニーク+右クリックで最大8個の遠隔ターゲットを指定し、戦略(ラウンドロビン/ランダム/最も近い順/最も遠い順)を選んで、それら全てへ液体を送出または引き込むことができる。",
   "tooltip.fluidrouters.tank_upgrade": "本家ModularRoutersには存在しない、本MOD独自のアップグレードアイテム。Speed/Stackなどと同じアップグレードスロットを使用する。1個につきこのルーターの内蔵タンク容量が1000mB増加し、最大56個まで挿入可能。取り外すと容量が減り、新しい上限を超えた分の液体は失われる。転送レートのみに影響する本家の実Fluid Transfer Upgradeとは別物なので注意。",
   "tooltip.fluidrouters.balancer_augment": "Fluid Distributorモジュール専用で、戦略がラウンドロビンの場合のみ効果を発揮する。毎tick1個のターゲットへまとめて送るのではなく、接続された全ターゲットへ液体を分散(または排出)し、時間の経過とともに各ターゲットの充填率が均等に近づいていく。",
-  "tooltip.fluidrouters.fluid_void_module": "ModularRoutersの実際のVoid Moduleを正規に継承したモジュール。バッファ内のアイテムを消去する代わりに、このルーターの内蔵タンクから直接液体を排出・消去するよう挙動を変更している。フィルター(スマートフィルター含む)とRegulator Augmentの設定を尊重する。"
+  "tooltip.fluidrouters.fluid_void_module": "ModularRoutersの実際のVoid Moduleを継承したモジュール。バッファ内のアイテムを消去する代わりに、このルーターの内蔵タンクから直接液体を排出・消去するよう挙動を変更している。フィルター(スマートフィルター含む)とRegulator Augmentの設定を尊重する。"
 }

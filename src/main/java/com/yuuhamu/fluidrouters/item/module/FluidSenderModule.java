@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * {@link FluidPullerModule} と対になる「Sender」プリセット。実クラス {@link FluidModule1} を
- * 正規に継承し、新規作成時のデフォルトNBTをOUT(送出)側に初期化している。
+ * 継承し、新規作成時のデフォルトNBTをOUT(送出)側に初期化している。
  * 動作ロジックは完全に本家のCompiledFluidModule1をそのまま利用する。
  */
 public class FluidSenderModule extends FluidModule1 {

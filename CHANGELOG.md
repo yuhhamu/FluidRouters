@@ -8,8 +8,8 @@
 ### Added
 
 - FluidRouterブロックを追加(内部タンク8000mB、7モジュールスロット+5アップグレードスロット)。
-- FluidPullerModule / FluidSenderModule(ModularRoutersのFluidModule1を正規継承)を追加。
-- FluidPullerModule2 / FluidSenderModule2 / FluidSenderModule3(ModularRoutersのFluidModule2を正規継承、遠隔ターゲット対応)を追加。
+- FluidPullerModule / FluidSenderModule(ModularRoutersのFluidModule1を継承)を追加。
+- FluidPullerModule2 / FluidSenderModule2 / FluidSenderModule3(ModularRoutersのFluidModule2を継承、遠隔ターゲット対応)を追加。
 - FluidDistributorModule(最大8ターゲット・4戦略のラウンドロビン分配/収集)を追加。
 - 日本語ローカライズ(ja_jp.json)を追加。
 

@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * ModularRoutersの実クラス{@link VoidModule}を正規に継承した「Fluid Void」プリセット。
+ * ModularRoutersの実クラス{@link VoidModule}を継承した「Fluid Void」プリセット。
  *
  * 本家VoidModuleはアイテムバッファの中身を破棄するアイテム用モジュールで、液体には
  * 一切対応していない。フィルタ対応(isItemValidForFilter/getFilterItemMatcher/

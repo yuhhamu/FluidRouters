@@ -26,7 +26,7 @@ import java.util.List;
  * 本家のDistributorModuleは {@code SenderModule2} を継承し(独自compilerを渡せるpublicな
  * コンストラクタオーバーロードを使用)、最大8ターゲット・4戦略(Round Robin/Random/
  * Nearest First/Furthest First)・Pull/Push切替を実現している。本クラスも同じ設計を採用し、
- * 本家の実 {@code SenderModule2}(パブリックコンストラクタ)を正規継承することで、
+ * 本家の実 {@code SenderModule2}(パブリックコンストラクタ)を継承することで、
  * ターゲット設定UX(スニーク+右クリックで最大8箇所を追加/削除)をそのまま流用する。
  *
  * GUIのコンテナクラス({@code ModuleMenu})・レイアウトは本家の実 {@code DistributorModuleScreen}

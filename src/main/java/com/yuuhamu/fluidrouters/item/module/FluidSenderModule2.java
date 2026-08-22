@@ -15,7 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * Sender Mk2。実クラス {@link FluidModule2} を正規に継承した「Sender」プリセット。
+ * Sender Mk2。実クラス {@link FluidModule2} を継承した「Sender」プリセット。
  */
 public class FluidSenderModule2 extends FluidModule2 {
 
