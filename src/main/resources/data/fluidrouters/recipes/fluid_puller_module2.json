@@ -1,13 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " G ",
-    "GPG",
-    " G "
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "fluidrouters:fluid_puller_module" },
+    { "item": "minecraft:ender_pearl" }
   ],
-  "key": {
-    "G": { "item": "minecraft:gold_ingot" },
-    "P": { "item": "fluidrouters:fluid_puller_module" }
-  },
   "result": { "item": "fluidrouters:fluid_puller_module_2", "count": 1 }
 }

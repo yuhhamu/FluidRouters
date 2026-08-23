@@ -1,13 +1,9 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " G ",
-    "GSG",
-    " G "
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "fluidrouters:fluid_sender_module" },
+    { "item": "minecraft:ender_pearl" }
   ],
-  "key": {
-    "G": { "item": "minecraft:gold_ingot" },
-    "S": { "item": "fluidrouters:fluid_sender_module" }
-  },
   "result": { "item": "fluidrouters:fluid_sender_module_2", "count": 1 }
 }

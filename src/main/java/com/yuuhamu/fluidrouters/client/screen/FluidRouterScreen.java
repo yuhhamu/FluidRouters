@@ -10,6 +10,10 @@ import com.yuuhamu.fluidrouters.network.FluidRouterSettingsMessage;
 import com.yuuhamu.fluidrouters.network.FluidRouterTankInteractMessage;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
+import me.desht.modularrouters.client.ClientSetup;
+import me.desht.modularrouters.item.module.ModuleItem;
+import me.desht.modularrouters.network.OpenGuiMessage;
+import me.desht.modularrouters.util.MFLocator;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +24,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -44,6 +49,20 @@ import java.util.List;
  * が処理する(カーソルのアイテムをクライアントの言い分のまま信用せず、サーバー権威の
  * AbstractContainerMenu#getCarried()を経由する)。パイプ等の外部Capability接続
  * (ForgeCapabilities.FLUID_HANDLER)は引き続き主要な入出力手段として位置づけている。
+ *
+ * 【2026-08-22 既知の制限「Router GUI内のモジュールその場設定ショートカット」対応】
+ * 本家{@code ModularRouterScreen}の{@code keyPressed}/{@code mouseClicked}/
+ * {@code handleModuleConfig}と同じ操作性(設置済みモジュールスロット上でキーバインド
+ * (本家{@link ClientSetup#keybindConfigure}、デフォルト"C")または中クリックすると、
+ * そのモジュールの設定画面をその場で開く)を実装する。ただしこれは本家クラスの
+ * コピーではなく、本家の公開API({@link MFLocator#moduleInRouter(net.minecraft.core.BlockPos, int)}・
+ * {@link OpenGuiMessage#openModuleInRouter(MFLocator)}・本家自身の
+ * {@code me.desht.modularrouters.network.PacketHandler#NETWORK})をそのまま呼び出すだけの
+ * 新規統合コードである。本家{@code MFLocator#getRouter(Level)}が
+ * {@code ModBlockEntities.MODULAR_ROUTER}への型付きルックアップに固定されているため、
+ * このままではFluidRouterBlockEntityに対して常に{@code Optional.empty()}を返し機能しない。
+ * この制約は{@link com.yuuhamu.fluidrouters.mixin.MFLocatorMixin}で解消している
+ * (そちらのMixinを介して初めてこの統合コードが機能する)。
  */
 public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> implements ISendToServer {
 
@@ -182,6 +201,9 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
      * 実際の処理はサーバー側({@link FluidRouterTankInteractMessage})で行い、
      * カーソルのアイテムの書き換えもサーバー権威で行う(クライアント側では見た目上の
      * 予測更新は行わない、実応答待ち)。
+     *
+     * 【2026-08-22追記】中クリック(button==2)は、本家と同じくホバー中のスロットが
+     * 設置済み液体モジュールであれば{@link #handleModuleConfig()}でその場設定画面を開く。
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -190,7 +212,47 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
                     new FluidRouterTankInteractMessage(menu.getRouter().getBlockPos(), button == 0));
             return true;
         }
+        if (button == 2 && handleModuleConfig()) {
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /**
+     * 本家{@code ModularRouterScreen#keyPressed}と同じく、本家のモジュール設定用
+     * キーバインド({@link ClientSetup#keybindConfigure}、デフォルト"C")が押された場合に
+     * {@link #handleModuleConfig()}を試みる。
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return ClientSetup.keybindConfigure.getKey().getValue() == keyCode
+                ? this.handleModuleConfig()
+                : super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /**
+     * 本家{@code ModularRouterScreen#handleModuleConfig}相当の新規実装。
+     * ホバー中のスロットが設置済みの液体モジュールであれば、そのモジュールの設定画面を
+     * サーバーに要求する(本家の{@link MFLocator#moduleInRouter}と
+     * {@link OpenGuiMessage#openModuleInRouter}をそのまま利用)。
+     *
+     * FluidRouterMenuではスロットindex = {@link FluidRouterMenu#TE_FIRST_SLOT} +
+     * (モジュールハンドラ内の相対index)であり、相対indexが
+     * {@link FluidRouterMenu#MODULE_SLOT_START}〜{@link FluidRouterMenu#MODULE_SLOT_END}の
+     * 範囲内であればモジュールスロットとみなす(アップグレードスロットはこの直後に続く)。
+     */
+    private boolean handleModuleConfig() {
+        Slot slot = this.getSlotUnderMouse();
+        if (slot == null || !(slot.getItem().getItem() instanceof ModuleItem)) {
+            return false;
+        }
+        int relativeIndex = slot.index - FluidRouterMenu.TE_FIRST_SLOT;
+        if (relativeIndex < FluidRouterMenu.MODULE_SLOT_START || relativeIndex > FluidRouterMenu.MODULE_SLOT_END) {
+            return false;
+        }
+        MFLocator locator = MFLocator.moduleInRouter(menu.getRouter().getBlockPos(), relativeIndex);
+        me.desht.modularrouters.network.PacketHandler.NETWORK.sendToServer(OpenGuiMessage.openModuleInRouter(locator));
+        return true;
     }
 
     /**

@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.apache.commons.lang3.Range;
 
+import java.util.Optional;
+
 /**
  * Puller/Sender Mk1-3(FluidModule1/FluidModule2ベース)の設定画面。
  *
@@ -71,6 +73,23 @@ public class FluidRouterFluidModuleScreen extends AbstractModuleScreen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         FluidFilterSlotRenderer.renderFluidOverlays(guiGraphics, leftPos, topPos, getMenu());
+    }
+
+    /**
+     * 【2026-08-23 不具合修正】アイコンを液体表示に差し替えても、ツールチップは本家標準の
+     * 実装のままだと中身のバケツアイテムの名前("水入りバケツ"等)が表示されてしまう
+     * (アイコン差し替えとツールチップ描画は完全に別経路のため)。フィルタスロットに
+     * 液体入りコンテナが置かれている場合は、ツールチップの名前も中身の液体の表示名に
+     * 差し替える。
+     */
+    @Override
+    protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        Optional<Component> fluidName = FluidFilterSlotRenderer.getFluidTooltipName(this.hoveredSlot);
+        if (fluidName.isPresent() && this.menu.getCarried().isEmpty()) {
+            guiGraphics.renderTooltip(this.font, fluidName.get(), mouseX, mouseY);
+            return;
+        }
+        super.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
     @Override

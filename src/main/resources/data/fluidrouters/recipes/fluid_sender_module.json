@@ -1,14 +1,10 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " I ",
-    "IBI",
-    " R "
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "modularrouters:blank_module" },
+    { "item": "minecraft:piston" },
+    { "item": "minecraft:bucket" }
   ],
-  "key": {
-    "I": { "item": "minecraft:iron_ingot" },
-    "B": { "item": "minecraft:bucket" },
-    "R": { "item": "minecraft:redstone" }
-  },
   "result": { "item": "fluidrouters:fluid_sender_module", "count": 1 }
 }

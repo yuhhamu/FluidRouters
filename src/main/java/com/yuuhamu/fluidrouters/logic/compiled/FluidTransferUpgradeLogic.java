@@ -12,16 +12,20 @@ import me.desht.modularrouters.logic.ModuleTarget;
 import me.desht.modularrouters.logic.compiled.CompiledFluidModule1;
 import me.desht.modularrouters.logic.compiled.CompiledModule;
 import me.desht.modularrouters.util.BeamData;
+import me.desht.modularrouters.util.MiscUtil;
 import me.desht.modularrouters.util.ModuleHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import net.minecraftforge.network.PacketDistributor;
 
 import java.lang.reflect.Field;
@@ -72,14 +76,32 @@ public final class FluidTransferUpgradeLogic {
      */
     private static final Method COMPILED_MODULE_GET_FACING;
 
+    /**
+     * {@code CompiledFluidModule1#doTransfer(ModularRouterBlockEntity, IFluidHandler, IFluidHandler,
+     * FluidModule1.FluidDirection)}(private)を取得するためのMethodハンドル。
+     *
+     * 【2026-08-23 クロスディメンション転送バグ修正で追加】下記{@link #executeFluidTransfer}の
+     * Javadoc参照。ターゲットが別ディメンションの場合、本家{@code CompiledFluidModule1#execute}
+     * 自体を呼ぶことができない(常にrouter自身のLevelを使ってしまうバグがあるため)ので、
+     * フィルタ判定・転送量計算・実際のIFluidHandler間転送処理を担う本メソッドだけを
+     * リフレクション経由で正しい引数(正しいディメンションで解決したIFluidHandler)で
+     * 直接呼び出す。
+     */
+    private static final Method DO_TRANSFER;
+
     static {
         try {
             COMPILER_FIELD = ModuleItem.class.getDeclaredField("compiler");
             COMPILER_FIELD.setAccessible(true);
             COMPILED_MODULE_GET_FACING = CompiledModule.class.getDeclaredMethod("getFacing");
             COMPILED_MODULE_GET_FACING.setAccessible(true);
+            DO_TRANSFER = CompiledFluidModule1.class.getDeclaredMethod("doTransfer",
+                    ModularRouterBlockEntity.class, IFluidHandler.class, IFluidHandler.class,
+                    FluidModule1.FluidDirection.class);
+            DO_TRANSFER.setAccessible(true);
         } catch (NoSuchFieldException | NoSuchMethodException e) {
-            throw new RuntimeException("本家APIが変更された可能性があります(ModuleItem.compiler / CompiledModule.getFacing)", e);
+            throw new RuntimeException("本家APIが変更された可能性があります(ModuleItem.compiler / " +
+                    "CompiledModule.getFacing / CompiledFluidModule1.doTransfer)", e);
         }
     }
 
@@ -218,11 +240,36 @@ public final class FluidTransferUpgradeLogic {
      * ブロックし、本家のexecute本体({@code superExecute}経由で呼び出し元がsuper.execute(router)を
      * 渡す)を呼んだ上で、成功時のみビームを追加する。
      *
+     * 【2026-08-23 クロスディメンション転送バグ修正】ユーザー報告「SenderMk3がディメンションを
+     * 超えて転送できません」の根本原因は、{@link FluidSenderModule3}側で{@code badDimension()}/
+     * {@code isRangeLimited()}を無効化しても、実際に転送を行う本家
+     * {@code CompiledFluidModule1#execute(ModularRouterBlockEntity)}自身が常に
+     * {@code router.getLevel()}(ルーター自身が置かれているディメンションのLevel)を使って
+     * ターゲット座標のIFluidHandlerを取得している点にある。ターゲットが別ディメンションの場合、
+     * 「router自身のディメンション上の同じXYZ座標」を誤って参照してしまい、そこにIFluidHandlerが
+     * 存在しなければ常に失敗する(たとえ存在しても、全く無関係な別ディメンションのブロックを
+     * 誤操作する危険がある)。この処理は本家クラスのprivateメソッド内に埋め込まれており、
+     * Mixinで対象クラス自身のLevel解決だけを差し替える安全な手段がないため、以下の方針で対応する。
+     *
+     * <ul>
+     *     <li>ターゲットがrouterと同じディメンションの場合: 従来通り{@code router.getLevel()}で
+     *     問題なく正しく動作するため、これまで通り本家{@code superExecute}(=super.execute(router))
+     *     にそのまま委譲する。</li>
+     *     <li>ターゲットが別ディメンションの場合: 本家{@code execute()}を一切呼ばず、
+     *     {@link me.desht.modularrouters.util.MiscUtil#getWorldForGlobalPos}でターゲットの
+     *     正しい{@code ServerLevel}を解決した上で、本家execute()と全く同じ実転送ロジックを持つ
+     *     private{@code doTransfer(...)}をリフレクション経由で正しい引数(正しいディメンションで
+     *     取得したIFluidHandlerと、router自身のIFluidHandlerItem)で直接呼び出す。フィルタ判定・
+     *     転送量計算・{@code transferredFluid}集計は全てdoTransfer内部にあるため、本家と完全に
+     *     同じ挙動になる。</li>
+     * </ul>
+     *
      * @param router        実行中のルーター
      * @param target        呼び出し元が{@code getEffectiveTarget(router)}で得たターゲット
      * @param compiledModule {@link #getTargetCapabilitySide}に渡す、呼び出し元自身(this)
      * @param direction     このモジュール(Puller=IN固定/Sender=OUT固定)の転送方向
      * @param superExecute  本家CompiledFluidModule1/2#executeそのものを呼ぶコールバック
+     *                      (同一ディメンションの場合のみ使用される)
      */
     public static boolean executeFluidTransfer(ModularRouterBlockEntity router, ModuleTarget target,
                                                 CompiledModule compiledModule, FluidModule1.FluidDirection direction,
@@ -230,8 +277,8 @@ public final class FluidTransferUpgradeLogic {
         if (target == null) {
             return false;
         }
-        Level level = router.getLevel();
-        if (level == null) {
+        Level routerLevel = router.getLevel();
+        if (routerLevel == null) {
             return false;
         }
         Direction side = getTargetCapabilitySide(compiledModule);
@@ -239,17 +286,65 @@ public final class FluidTransferUpgradeLogic {
             return false;
         }
         BlockPos pos = target.gPos.pos();
-        LazyOptional<IFluidHandler> cap = FluidUtil.getFluidHandler(level, pos, side);
-        if (!cap.isPresent()) {
+
+        if (target.gPos.dimension().equals(routerLevel.dimension())) {
+            // 同一ディメンション: 本家execute()はrouter.getLevel()をそのまま使えば正しく
+            // 動作するため、これまで通りのフローを維持する。
+            LazyOptional<IFluidHandler> cap = FluidUtil.getFluidHandler(routerLevel, pos, side);
+            if (!cap.isPresent()) {
+                return false;
+            }
+            FluidStack beforeFluid = peekTankFluid(router);
+            boolean didWork = superExecute.getAsBoolean();
+            if (didWork) {
+                FluidStack representative = direction == FluidModule1.FluidDirection.OUT ? beforeFluid : peekTankFluid(router);
+                addFluidBeam(router, pos, representative, direction);
+            }
+            return didWork;
+        }
+
+        // クロスディメンション: 本家execute()は絶対に呼ばず、正しいServerLevelを自前で解決する。
+        ServerLevel targetLevel = MiscUtil.getWorldForGlobalPos(target.gPos);
+        if (targetLevel == null) {
+            return false;
+        }
+        LazyOptional<IFluidHandler> targetCap = FluidUtil.getFluidHandler(targetLevel, pos, side);
+        if (!targetCap.isPresent()) {
+            return false;
+        }
+        LazyOptional<IFluidHandlerItem> selfCap = router.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM);
+        if (!selfCap.isPresent()) {
             return false;
         }
 
         FluidStack beforeFluid = peekTankFluid(router);
-        boolean didWork = superExecute.getAsBoolean();
+        boolean didWork = targetCap.map(targetHandler -> selfCap.map(selfHandler ->
+                invokeDoTransfer(compiledModule, router, targetHandler, selfHandler, direction)
+        ).orElse(false)).orElse(false);
+
         if (didWork) {
+            selfCap.ifPresent(h -> router.setBufferItemStack(h.getContainer()));
             FluidStack representative = direction == FluidModule1.FluidDirection.OUT ? beforeFluid : peekTankFluid(router);
             addFluidBeam(router, pos, representative, direction);
         }
         return didWork;
+    }
+
+    /**
+     * {@link #DO_TRANSFER}を、転送方向に応じた正しい引数順(本家execute()のlambdaと同じ順序。
+     * OUT=router自身が送信元/IN=ターゲットが送信元)で呼び出すヘルパー。
+     */
+    private static boolean invokeDoTransfer(CompiledModule module, ModularRouterBlockEntity router,
+                                             IFluidHandler targetHandler, IFluidHandlerItem selfHandler,
+                                             FluidModule1.FluidDirection direction) {
+        try {
+            if (direction == FluidModule1.FluidDirection.OUT) {
+                return (boolean) DO_TRANSFER.invoke(module, router, selfHandler, targetHandler, direction);
+            } else {
+                return (boolean) DO_TRANSFER.invoke(module, router, targetHandler, selfHandler, direction);
+            }
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new RuntimeException("CompiledFluidModule1.doTransferの呼び出しに失敗しました", e);
+        }
     }
 }

@@ -2,23 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "B": {
-      "item": "modularrouters:blank_upgrade"
-    },
-    "G": {
-      "tag": "forge:glass"
-    },
-    "U": {
-      "item": "minecraft:water_bucket"
-    }
+    "B": { "item": "modularrouters:blank_upgrade" },
+    "G": { "tag": "forge:glass" }
   },
   "pattern": [
-    " U ",
-    "GBG"
+    " G ",
+    "GBG",
+    " G "
   ],
-  "result": {
-    "count": 1,
-    "item": "fluidrouters:tank_upgrade"
-  },
+  "result": { "count": 1, "item": "fluidrouters:tank_upgrade" },
   "show_notification": true
 }

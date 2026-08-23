@@ -16,6 +16,15 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 
+// 【2026-08-22 Mixin導入】既知の制限「Router GUI内のモジュールその場設定ショートカット」対応のため、
+// 本家me.desht.modularrouters.util.MFLocator#getRouter(Level)(本家ModularRouterBlockEntity型への
+// 完全一致BlockEntityTypeルックアップを使っており、サブクラスのFluidRouterBlockEntityでは
+// 常にOptional.emptyを返す)にMixinを適用する。本プロジェクトは過去にMixinが実機で発火しない
+// 事象に複数回遭遇しており(Knowledge/modularrouters-reflection-compiler-override-instead-of-mixin)、
+// 原則プレーンJavaのサブクラス+オーバーライドを優先する方針だったが、2026-08-22にユーザーの
+// 明示的な指示により方針を変更し、「本家クラスの内部コードを丸ごとコピーして補う」箇所を
+// 可能な限りMixinに置き換える。各Mixinは実機起動+実際の操作により発火確認を経て導入しいる
+// (DEVELOPMENT.md「実装ノート」参照)。
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
 
@@ -24,6 +33,8 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
                 fluidrouters {
                     source sourceSets.main
@@ -35,6 +46,8 @@ minecraft {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
                 fluidrouters {
                     source sourceSets.main
@@ -77,6 +90,27 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    // 【2026-08-23 JEI液体ドラッグ&ドロップ対応で追加】JEI公式のAPI専用配布先(JEI Wiki
+    // 「Getting Started」に記載の標準手順)。mezz.jeiグループのみに限定して他の解決に影響しない
+    // ようにする。
+    // 本来の推奨順序はProgwml6が主・ModMavenが副だが、2026-08-23時点でdvs1.progwml6.comが
+    // HTTP 523(オリジン到達不能)を返し続けており、Gradleはリポジトリ単位のHTTP到達失敗を
+    // 致命的エラーとして扱い他のリポジトリへフォールバックしないため、実際に到達可能な
+    // ModMavenを先に置いて回避する(docker execでのcurl疎通確認済み: progwml6=523, modmaven=200)。
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+        content {
+            includeGroup "mezz.jei"
+        }
+    }
+    maven {
+        name = "Progwml6 maven"
+        url = "https://dvs1.progwml6.com/files/maven/"
+        content {
+            includeGroup "mezz.jei"
+        }
+    }
 }
 
 dependencies {
@@ -86,6 +120,21 @@ dependencies {
     // バージョン番号はgradle.propertiesのmodularrouters_versionを参照
     // (2026-07-15時点でのMC1.20.1/Forge向け最新リリースを確認して設定済み)。
     implementation fg.deobf("maven.modrinth:modular-routers:${modularrouters_version}")
+
+    // 【2026-08-22 Mixin導入】Mixinアノテーションプロセッサ(refmap生成用)。
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    // 【2026-08-23 JEI液体ドラッグ&ドロップ対応で追加】
+    // JEIのGhost Ingredientハンドラー(mezz.jei.api.gui.handlers.IGhostIngredientHandler等)を
+    // 自前実装するためのAPIのみをコンパイル時依存として追加(JEI本体の実装コードは含まれない)。
+    // バージョンはgradle.propertiesのjei_versionを参照(パッケージ済みサーバーに導入済みの
+    // jei-1.20.1-forge-15.48.0.179.jarと同一バージョンで確認済み)。
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    // devrun(runClient/runServer)時にJEI本体が無いとGUIが動かず動作確認できないため、
+    // 開発環境限定でJEI本体もランタイム依存として追加する(パッケージ済み本番サーバーには
+    // 元々jei-1.20.1-forge-15.48.0.179.jarが導入済みなので影響しない)。
+    runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
 }
 
 // 【重要】日本語コメント・日本語文字列を含むソースをWindowsでコンパイルする際、javacが
@@ -112,5 +161,15 @@ tasks.named('processResources', ProcessResources).configure {
 
     filesMatching(['META-INF/mods.toml']) {
         expand replaceProperties + [project: project]
+    }
+}
+
+// 【2026-08-22 Mixin導入】MixinConfigsをマニフェストに宣言する。ForgeGradleのdev環境
+// (runClient/runServer)でも、この設定を基にMixinがロードされる。
+jar {
+    manifest {
+        attributes([
+                "MixinConfigs": "fluidrouters.mixins.json"
+        ])
     }
 }

@@ -6,7 +6,20 @@
 
 Adds a **FluidRouter** block and Sender / Puller / Distributor modules for routing fluids.
 
-Built as an addon for [ModularRouters](https://github.com/desht/ModularRouters) (by desht), so it requires the base mod and reuses its module configuration UX. The FluidRouter itself has an internal 8000 mB tank and can automatically pull or push fluid based on direction and filter settings once a module is installed. The higher-tier Sender/Puller modules support remote transfer, and the Distributor module can split or collect fluid across up to 8 targets using 4 strategies (Round Robin, Random, Nearest First, Furthest First).
+Built as an addon for [ModularRouters](https://www.curseforge.com/minecraft/mc-mods/modular-routers) (by desht), so it requires the base mod and reuses its module configuration UX. Fluid filters can be set directly by dragging a fluid from JEI's ingredient list onto a filter slot, with no need to place a filled bucket by hand.
+
+### Added items
+
+- **FluidRouter** — the router block itself. Has an internal tank (8000 mB by default, adjustable via config) and up to 7 module slots + 5 upgrade slots.
+- **FluidPullerModule** / **FluidSenderModule** (Mk1) — pull fluid from an adjacent tank into the FluidRouter, or push fluid from the FluidRouter into an adjacent tank.
+- **FluidPullerModule2** / **FluidSenderModule2** (Mk2) — same as Mk1, but can target a tank at a distance (range-limited) instead of only an adjacent block.
+- **FluidSenderModule3** (Mk3) — a Mk2 Sender variant with no range limit and no same-dimension restriction, letting you push fluid to a target in a different dimension.
+- **FluidDistributorModule** — splits or collects fluid across up to 8 targets using one of 4 strategies (Round Robin, Random, Nearest First, Furthest First); can switch between Pull and Push, and supports the Balancer Augment.
+- **FluidVoidModule** — drains and discards fluid directly from the FluidRouter's internal tank instead of destroying items; respects the filter and the Regulator Augment.
+- **Tank Upgrade** — an upgrade item that increases the FluidRouter's internal tank capacity by 1000 mB per item, up to 56 stacked.
+- **Balancer Augment** — an upgrade item exclusive to the FluidDistributorModule; while its strategy is Round Robin, it equalizes the fill level across all connected targets down to 1 mB precision instead of sending a full batch to one target per tick.
+
+All of the base mod's real upgrade items (Speed / Stack / Muffler / Camouflage / Security) work directly in the FluidRouter's upgrade slots as well.
 
 ## Requirements
 
@@ -22,16 +35,12 @@ Built as an addon for [ModularRouters](https://github.com/desht/ModularRouters) 
 
 ## Known Limitations
 
-- The FluidDistributorModule cannot directly place/scoop raw fluid blocks in adjacent blocks (only blocks exposing a Fluid Handler capability are supported).
-- The vanilla Router GUI's "click an installed module to configure it in place" shortcut is not available on this block due to an API type constraint.
-- The vanilla Eco Mode, particle effects, and exact config-driven transfer rate numbers are not replicated.
-- Fake player, camouflage upgrade, security upgrade, the vanilla energy buffer, and item beam particle networking are intentionally out of scope (unused by this mod). The ACTIVE block state is still reproduced.
-- The Distributor module's item icon does not switch between Pull/Push variants (the vanilla mod has two icons; this mod always shows one).
+No known limitations at this time.
 
 ## Credits
 
 - Developed by yuuhamu
-- This mod is an addon for [ModularRouters](https://github.com/desht/ModularRouters) (by Des Herriott), and some files are directly adapted from its source code. See LICENSE-THIRD-PARTY.md in the source repository for details.
+- This mod is an addon for [ModularRouters](https://www.curseforge.com/minecraft/mc-mods/modular-routers) (by Des Herriott), and some files are directly adapted from its source code. See LICENSE-THIRD-PARTY.md in the source repository for details.
 
 ## License
 
@@ -49,7 +58,20 @@ Copyright (c) 2026 yuuhamu
 
 液体を転送する **FluidRouter** ブロックと、Sender / Puller / Distributor モジュールを追加するMOD。
 
-[ModularRouters](https://github.com/desht/ModularRouters)(desht作)のアドオンとして実装されており、本家を必須依存とすることで、本家のRouterと同じ感覚でモジュールを設定・運用できる。FluidRouter自体は内部にタンク(8000mB)を持つ専用ブロックで、モジュールを挿すことで指定した方向・フィルター条件に従って液体を自動的に吸い込む/送り出すことができる。Sender/Pullerの上位モジュールでは離れた場所への遠隔転送も可能。DistributorモジュールではRound Robin/Random/Nearest First/Furthest Firstの4戦略で最大8ターゲットへ液体を分配・収集できる。
+[ModularRouters](https://www.curseforge.com/minecraft/mc-mods/modular-routers)(desht作)のアドオンとして実装されており、本家を必須依存とすることで、本家のRouterと同じ感覚でモジュールを設定・運用できる。液体フィルターはJEIの一覧から液体アイコンをフィルタースロットへドラッグ&ドロップするだけで設定でき、液体入りバケツを手に入れてスロットへ置く必要はない。
+
+### 追加されるアイテム
+
+- **FluidRouter** — 本体ブロック。内部タンク(既定8000mB、config調整可)、最大7モジュールスロット+5アップグレードスロットを持つ。
+- **FluidPullerModule / FluidSenderModule(Mk1)** — 隣接するタンクから液体を吸い込む/隣接するタンクへ液体を送り出す基本モジュール。
+- **FluidPullerModule2 / FluidSenderModule2(Mk2)** — Mk1と同じ機能に加え、隣接ブロックだけでなく離れた場所のタンクを対象にできる(範囲制限あり)。
+- **FluidSenderModule3(Mk3)** — Mk2 Senderの上位版。範囲制限が無く、異なるディメンションのターゲットへも送信できる。
+- **FluidDistributorModule** — Round Robin/Random/Nearest First/Furthest Firstの4戦略で最大8ターゲットへ液体を分配・収集する。Pull/Push切替に対応し、Balancer Augmentにも対応する。
+- **FluidVoidModule** — アイテムを消却する代わりに、FluidRouterの内部タンクから直接液体を排出・消却する。フィルターとRegulator Augmentの設定を尊重する。
+- **Tank Upgrade** — FluidRouterの内部タンク容量を1個につき1000mB増加させるアップグレードアイテム(最大56個)。
+- **Balancer Augment** — FluidDistributorModule専用のアップグレードアイテム。戦略がRound Robinの場合のみ効果を発揮し、毎tick1ターゲットへまとめて送る代わりに、接続中の全ターゲットの充填率を1mB単位で均等化しながら分配する。
+
+本家の実アップグレードアイテム(Speed / Stack / Muffler / Camouflage / Security)もそのままFluidRouterのアップグレードスロットで使用できる。
 
 ## 必要なもの
 
@@ -65,16 +87,12 @@ Copyright (c) 2026 yuuhamu
 
 ## 既知の制限
 
-- FluidDistributorModuleの隣接ブロックへの直接の生の液体ブロック汲み出し/注ぎ込みには対応していません(FluidHandlerケーパビリティを持つブロックのみ対応)。
-- Router GUI内のモジュールその場設定ショートカットは、本家API側の型制約により提供できません。
-- 本家のEco Mode、パーティクル演出、正確なconfig連動の転送レート数値は再現していません。
-- fake player・camouflage upgrade・security upgrade・独自energy buffer・item beamパーティクルネットワーキングは意図的に対象外です(ACTIVEブロックステートのみ本家と同様に再現)。
-- Distributorモジュールのアイテムアイコンは、Pull/Push状態に応じた切り替えを行いません。
+現時点で既知の制限はありません。
 
 ## クレジット
 
 - 開発: yuuhamu
-- 本MODは[ModularRouters](https://github.com/desht/ModularRouters)(Des Herriott作)のアドオンであり、一部ファイルは本家のソースコードを直接移植しています。詳細はソースリポジトリのLICENSE-THIRD-PARTY.mdを参照してください。
+- 本MODは[ModularRouters](https://www.curseforge.com/minecraft/mc-mods/modular-routers)(Des Herriott作)のアドオンであり、一部ファイルは本家のソースコードを直接移植しています。詳細はソースリポジトリのLICENSE-THIRD-PARTY.mdを参照してください。
 
 ## ライセンス
 

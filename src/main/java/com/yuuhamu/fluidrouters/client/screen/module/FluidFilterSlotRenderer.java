@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -58,16 +59,42 @@ final class FluidFilterSlotRenderer {
             if (slot.index < 0 || slot.index >= 9) {
                 continue;
             }
-            ItemStack stack = slot.getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            Optional<FluidStack> fluidOpt = FluidUtil.getFluidContained(stack);
-            if (fluidOpt.isEmpty() || fluidOpt.get().isEmpty()) {
+            Optional<FluidStack> fluidOpt = fluidrouters$getContainedFluid(slot);
+            if (fluidOpt.isEmpty()) {
                 continue;
             }
             renderFluidIcon(guiGraphics, guiLeft + slot.x, guiTop + slot.y, fluidOpt.get());
         }
+    }
+
+    /**
+     * 【2026-08-23 不具合修正】アイコンを液体表示に差し替えても、スロットにマウスを
+     * 乗せた際のツールチップは{@code AbstractContainerScreen}標準の実装のままだと
+     * 元のバケツアイテムの名前("水入りバケツ"等)が表示されてしまう
+     * (アイコン差し替えとツールチップ描画は完全に別経路のため)。
+     * フィルタスロット(index 0-8)に液体入りコンテナが置かれている場合、ツールチップに
+     * 表示する名前を中身の液体の表示名に差し替えるためのヘルパー。
+     * 呼び出し側({@link FluidRouterFluidModuleScreen#renderTooltip}/
+     * {@link FluidDistributorModuleScreen#renderTooltip}参照)は、この戻り値が
+     * 空でない場合のみバケツの代わりに液体名でツールチップを描画すること。
+     */
+    static Optional<Component> getFluidTooltipName(Slot hoveredSlot) {
+        if (hoveredSlot == null || hoveredSlot.index < 0 || hoveredSlot.index >= 9) {
+            return Optional.empty();
+        }
+        return fluidrouters$getContainedFluid(hoveredSlot).map(FluidStack::getDisplayName);
+    }
+
+    private static Optional<FluidStack> fluidrouters$getContainedFluid(Slot slot) {
+        ItemStack stack = slot.getItem();
+        if (stack.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<FluidStack> fluidOpt = FluidUtil.getFluidContained(stack);
+        if (fluidOpt.isEmpty() || fluidOpt.get().isEmpty()) {
+            return Optional.empty();
+        }
+        return fluidOpt;
     }
 
     private static void renderFluidIcon(GuiGraphics guiGraphics, int x, int y, FluidStack fluidStack) {
@@ -83,8 +110,10 @@ final class FluidFilterSlotRenderer {
         float r = ((color >> 16) & 0xFF) / 255f;
         float g = ((color >> 8) & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
+        RenderSystem.disableDepthTest();
         RenderSystem.setShaderColor(r, g, b, a);
         guiGraphics.blit(x, y, 0, 16, 16, sprite);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        RenderSystem.enableDepthTest();
     }
 }

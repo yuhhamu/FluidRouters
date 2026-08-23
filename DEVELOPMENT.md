@@ -8,7 +8,7 @@
 
 - 本家の `CompiledModule#execute(ModularRouterBlockEntity router)` は、引数の型が本家の実BlockEntityクラスに**直接固定**されている(インターフェースではない)。そのため、別のBlockEntityクラス(本MODのFluidRouterBlockEntity)から本家の`execute()`を直接呼び出すことはできない。Mixin/ASMを使えば可能だが、本プロジェクトの方針として使用しない。
 - 本家のRouterは内部に液体タンクを持たず、個々の「バッファスロット」に入った液体コンテナアイテム(バケツ等)を介して液体を扱う。ユーザー要望の「タンクを持つ専用ブロック」とは設計が異なる。
-- 本家のGUI連携ヘルパー `MFLocator.getRouter(Level)` は、Minecraftの型付き`Level#getBlockEntity(pos, BlockEntityType)`(`be.getType() == type`の完全一致判定、`instanceof`ではない)を使っており、実ModularRouterBlockEntity型(`ModBlockEntities.MODULAR_ROUTER`)に固定されている。`FluidRouterBlockEntity`は`ModularRouterBlockEntity`をJavaのクラス継承としては正しく継承しているが、`getType()`は別の`BlockEntityType`(`ModBlockEntities.FLUID_ROUTER`)を返すため、このルックアップは常に失敗する。本家の`ModuleMenu`(コンストラクタでこのメソッドを呼ぶ)・`AbstractModuleScreen`(設定保存・キーバインドでの再オープン等で参照)の双方がこのヘルパーに依存しているため、「Router GUI内で設置済みモジュールをその場でクリックして設定を開く」ショートカットは、本家のクラスをそのまま使う限り実現できない(下記「未実装・スコープ外」参照)。
+- 本家のGUI連携ヘルパー `MFLocator.getRouter(Level)` は、Minecraftの型付き`Level#getBlockEntity(pos, BlockEntityType)`(`be.getType() == type`の完全一致判定、`instanceof`ではない)を使っており、実ModularRouterBlockEntity型(`ModBlockEntities.MODULAR_ROUTER`)に固定されている。`FluidRouterBlockEntity`は`ModularRouterBlockEntity`をJavaのクラス継承としては正しく継承しているが、`getType()`は別の`BlockEntityType`(`ModBlockEntities.FLUID_ROUTER`)を返すため、このルックアップは常に失敗する。本家の`ModuleMenu`(コンストラクタでこのメソッドを呼ぶ)・`AbstractModuleScreen`(設定保存・キーバインドでの再オープン等で参照)の双方がこのヘルパーに依存しているため、「Router GUI内で設置済みモジュールをその場でクリックして設定を開く」ショートカットは、本家のクラスを無改変のまま使う限り実現できなかったが、2026-08-22に`MFLocatorMixin`(下記「実装ノート」参照)を導入して解消した。
 
 ### 採用した設計
 
@@ -33,8 +33,11 @@
 | FluidSenderModule2 | `FluidModule2` | 遠隔ターゲット、範囲制限あり |
 | FluidSenderModule3 | `FluidModule2`(`isRangeLimited`/`badDimension`をoverride) | 遠隔ターゲット、無制限 |
 | FluidDistributorModule | `SenderModule2`(独自CompiledModule) | 最大8ターゲット・4戦略、Pull/Push切替対応 |
+| FluidVoidModule | `VoidModule`(独自CompiledModule) | 内部タンクから直接液体を排出・消却。フィルター/Regulator Augment対応 |
+| Tank Upgrade(アイテム) | なし(本MOD独自) | 1個につき内部タンク容量+1000mB、最大56個 |
+| Balancer Augment(アイテム) | `AugmentItem` | FluidDistributorModule専用、Round Robin時のみ有効。全ターゲットの充填率を1mB単位で均等化 |
 
-アップグレード(Speed/Stack/Fluid/Muffler/Camouflage/Security等)は独自実装を持たず、**本家ModularRoutersの実アイテムをそのまま**FluidRouterのアップグレードスロットで使用する(TankUpgradeのみ本MOD独自の新規アイテム)。
+アップグレード(Speed/Stack/Fluid/Muffler/Camouflage/Security等)は独自実装を持たず、**本家ModularRoutersの実アイテムをそのまま**FluidRouterのアップグレードスロットで使用する(TankUpgrade・Balancer Augmentのみ本MOD独自の新規アイテム)。
 
 ## 性能・config設定
 
@@ -44,6 +47,12 @@
 - Sender/Puller Mk2・Mk3の範囲・遠隔ターゲット判定は、本家`FluidModule2`/`TargetedModule`のロジックをそのまま利用するため、本家Fluid Module 2と同じ挙動になる。
 
 設定ファイルは`config/fluidrouters-common.toml`(COMMON、`FluidRoutersConfig`クラスで定義)。デフォルト値は従来のハードコード値と完全に一致しているため、既存ワールドの数値は初回起動時点では変化しない。
+
+## JEI連携: 液体フィルターのドラッグ&ドロップ登録
+
+Puller/Sender Mk1-3・DistributorのフィルタースロットはFilterSlot(本家クラス)を使っているため、JEIの一覧から液体アイコンを直接ドラッグ&ドロップしてフィルターに登録できる(従来はバケツ等の液体コンテナアイテムを実際に用意してスロットへ手動配置する必要があった)。
+
+実装は本家`me.desht.modularrouters.integration.jei.JEIModularRoutersPlugin`(`AbstractModuleScreen`向けにGhost Ingredientハンドラーを登録済み)と全く同じGhost Ingredient機構(`mezz.jei.api.gui.handlers.IGhostIngredientHandler`)を、本MOD側の画面クラス(`FluidRouterFluidModuleScreen`/`FluidDistributorModuleScreen`)向けに`FluidRoutersJeiPlugin`として明示的に自前登録したもの。JEIのハンドラー検索がサブクラスまで正しくマッチするかはJEI側の内部実装依存で確証が持てなかったため、本家に任せず確実に動作させる目的で重複登録している(`FluidModuleGhostIngredientHandler`/`FluidModuleGhostTarget`)。変換ロジック(`FluidStack`を`FluidUtil.getFilledBucket()`でバケツ化してから`ModuleFilterMessage`でサーバーへ送信する)も本家の`GhostTarget`と同一。
 
 ## ビルド方法
 
@@ -57,8 +66,7 @@ mc-moddev-mcp-server経由でのビルドを推奨する(`build_run`、Target: F
 
 ## 未実装・スコープ外
 
-- FluidDistributorModuleの隣接ブロックへの直接の生の液体ブロック汲み出し/注ぎ込み(本家CompiledFluidModule1のバケツ相当フォールバックはprivateメソッドで継承先から呼べないため、FluidHandlerケーパビリティを持つブロックのみに対応)。
-- Router GUI内のモジュールその場設定ショートカット。前述の`MFLocator.getRouter()`の型付きルックアップに、本家の`ModuleMenu`・`AbstractModuleScreen`双方が依存しており、この2クラスを使う限り回避できない。本プロジェクトはサードパーティModのクラスに対するMixinが複数回「バイトコード上は検証できるが実機では発火しない」という事象に遭遇した経緯から、Mixinを最終手段として避ける方針を取っている(`Knowledge/modularrouters-reflection-compiler-override-instead-of-mixin`参照)。この制約を解消するには、Mixinで`MFLocator.getRouter()`自体を書き換える(方針上避けたい)か、`ModuleMenu`/`AbstractModuleScreen`相当のGUI/メニュー/ネットワークパイプラインを型制約のない形で丸ごと再実装する(数百行規模)かのいずれかになり、いずれも現時点では見送っている。
+- FluidDistributorModuleの隣接ブロックへの直接の生の液体ブロック汲み出し/注ぎ込みは、意図的な未実装(スコープ外)としている。本MODの液体転送はFluidRouter本体のタンクも各モジュールも一貫してFluidHandlerケーパビリティを介する設計を採っており、ケーパビリティを持たない生の液体ブロックへの直接設置/採取は元より対応範囲に含めていない。加えて技術的にも、本家`CompiledFluidModule1`が持つバケツ相当のフォールバック処理はprivateメソッドのため継承先から呼び出せず、仮に対応する場合でも本家に頼らない独自実装が別途必要になる。
 
 ### fake player・item beamパーティクルネットワーキングについて(スコープ外の理由)
 
@@ -97,6 +105,40 @@ Camouflage Upgrade・Security Upgrade・Energy Buffer・Eco Modeは、いずれ�
 ### CompiledFluidDistributorModule: Balancer Augmentのセクション
 
 `executeBalanced`以降のメソッド群は、Balancer Augment(レベル均等化分配)専用のロジック。通常のRound Robinで1ターゲットずつ全量を送る代わりに、接続中の全ターゲットの充填率を均等化するよう、`levelUp`で事前に目標充填率を計算してから各ターゲットに1回ずつ実転送を行う設計になっている。
+
+### FluidFilterSlotRenderer: 深度テストによるアイコン非表示バグ
+
+JEIドラッグ&ドロップ経由でフィルタースロットに液体を登録すると、`FluidUtil.getFluidContained()`による液体検出自体は正しく成功し`renderFluidIcon()`の呼び出しも毎フレーム実行されているにもかかわらず、画面上はバケツのアイコンのままになる不具合が発生した(診断ログで検証済み)。原因は、`super.render()`内のスロットアイテム描画(`ItemRenderer`)が実際に3Dモデルとして深度バッファへ書き込みを行うため、その直後に平面の`blit()`でアイコンを上書きしようとしても深度テストに阻まれて描画結果が見えなくなっていたこと。`renderFluidIcon()`内で`RenderSystem.disableDepthTest()`を描画直前に呼び、直後に`enableDepthTest()`で元に戻すことで解決した。ツールチップ側も同様に、アイコンだけ差し替えてもスロットの`renderTooltip()`は本家標準のまま中身のバケツアイテム名を表示してしまうため、`FluidRouterFluidModuleScreen`/`FluidDistributorModuleScreen`双方で`renderTooltip(GuiGraphics, int, int)`をオーバーライドし、`FluidFilterSlotRenderer.getFluidTooltipName()`が液体名を返す場合はそちらを優先して描画するようにしている。
+
+### MFLocatorMixin / ModuleSettingsMessageMixin: Router GUI内その場設定ショートカットの解消
+
+2026-08-22、`MFLocatorMixin`を導入し、「判明した制約」に記載した`MFLocator.getRouter(Level)`の型付きBlockEntityルックアップ問題を解消した。本家の`getRouter()`先頭に`@Inject(at = @At("HEAD"), cancellable = true)`で割り込み、Minecraftの型付き`Level#getBlockEntity(pos, BlockEntityType)`(完全一致判定)ではなくuntyped版`Level#getBlockEntity(pos)` + `instanceof ModularRouterBlockEntity`判定に差し替えることで、`FluidRouterBlockEntity`(`ModularRouterBlockEntity`をJava継承として正しく継承している)に対しても本家の`ModuleMenu`/`AbstractModuleScreen`/`OpenGuiMessage`が本来のAPIのまま正しく機能するようになった。対象は本家(サードパーティMod)クラスのため`remap = false`が必要(`fg.deobf()`経由で既に実行時と同じメソッド名になっているため)。実機起動+実際にRouter GUI内でモジュール設定を開く操作で、Mixin内のログが実際に出力されることを確認済み。
+
+その後2026-08-23、上記だけでは「ショートカットから設定を変更しても、モジュールを再挿入しない限り実際の動作に反映されない」という副次的な不具合が判明した。原因は本家`ModuleSettingsMessage#handle`内のラムダ(`lambda$handle$1`)が、`MFLocatorMixin`が直しているのとは別に、同じ「本家ModularRouterBlockEntity型への完全一致BlockEntityTypeルックアップ」を独自にインライン展開して持っていたため。`ModuleSettingsMessageMixin`で対応したが、当初試した`@Redirect` + `@At(target = "...")`方式は、サードパーティクラス向けの`remap = false`がクラス内の全ての`@At(target=...)`文字列参照(Vanilla API呼び出し含む)にも及んでしまい、実機(PACKAGEDサーバー)でSRG名解決に失敗して`InjectionError`で起動クラッシュした。最終的に`@At(target=...)`文字列を一切使わない`@Inject(at = @At("HEAD"), cancellable = true)`方式に統一し、`lambda$handle$1`の処理内容そのものを通常のJavaコードとしてMixin内に丸ごと再実装(`ci.cancel()`で元処理を完全に置き換え)することで解決した。こちらも実機でショートカットからの設定変更が再挿入なしに反映されること、およびログ出力を確認済み。
+
+両Mixinとも、本プロジェクトが過去に複数回遭遇した「サードパーティModクラスへのMixinはバイトコード上は検証できても実機では発火しない」事象(`Knowledge/modularrouters-reflection-compiler-override-instead-of-mixin`参照)を踏まえ、実機起動+実際の操作+ログ出力確認までを経た上で導入している。
+
+### CamouflageUpgradeMixin / CamouflageableBlockMixin / FluidCamouflagingModel: 自己カモフラージュによる無限再帰クラッシュの修正
+
+2026-08-23、FluidRouter同士(または本家Routerとの間)でCamouflage Upgradeを使い、互いをカモフラージュ対象に設定すると`StackOverflowError`でクライアントがクラッシュする不具合が判明した(実機クラッシュレポート`crash-2026-08-23_09.05.59-client.txt`で確認)。原因は本家`CamouflageableBlock`の`getCollisionShape`等の判定メソッドが、`getCamoState(reader, pos)`で取得したカモフラージュ先の`BlockState`に対して同じ判定メソッドを再度呼び出す構造になっており、カモフラージュ先自身も`CamouflageableBlock`(本家Router・FluidRouterのいずれでも)だった場合、同じ非nullカモを返し続けて無限に再帰すること。本家は`CamouflageUpgrade#isBlockOKForCamo`で本家自身の`ModularRouterBlock`を明示的に除外して回避しているが、別クラスである本MODの`FluidRouterBlock`はこのチェックの対象外だった。
+
+3段階で対応した。
+
+1. `CamouflageUpgradeMixin`(`CamouflageUpgrade#isBlockOKForCamo`の先頭に割り込み)で、対象ブロックが`CamouflageableBlock`のインスタンスであれば無条件で選択不可にする。ただしこれは「今から新規に選択すること」しか防げない。
+2. `CamouflageableBlockMixin`(`CamouflageableBlock#getCamoState`の`@At("RETURN")`に割り込み)で、解決されたカモフラージュ先が`CamouflageableBlock`のインスタンスであれば戻り値を`null`に強制的に差し替える恒久修正。全ての判定メソッドが経由する唯一のチョークポイントを塞ぐため、修正前から既にワールドに存在していた不正なカモ設定(実際のクラッシュの直接原因)にも効く。
+3. `FluidCamouflagingModel`(クライアント専用のベイクモデルラッパー、上記「アーキテクチャ」節参照)側にも同様の安全装置(`fluidrouters$sanitizeCamoState`)を個別に追加した。これは上記2つのMixinが対象とするサーバー/共有ロジック側の経路とは別に、クライアントの描画パイプライン自身が独自の再帰経路を持つため。
+
+いずれも実機起動+実際にカモフラージュ設定を試みる操作、および修正前から自己カモフラージュ済みだったRouterが参加時クラッシュせず正常に読み込まれることを確認済み。
+
+### MFLocatorMixin / ModuleSettingsMessageMixin: Router GUI内その場設定ショートカットの解消
+
+2026-08-22、`MFLocatorMixin`を導入し、「判明した制約」に記載した`MFLocator.getRouter(Level)`の型付きBlockEntityルックアップ問題を解消した。本家の`getRouter()`先頭に`@Inject(at = @At("HEAD"), cancellable = true)`で割り込み、Minecraftの型付き`Level#getBlockEntity(pos, BlockEntityType)`(完全一致判定)ではなくuntyped版`Level#getBlockEntity(pos)` + `instanceof ModularRouterBlockEntity`判定に差し替えることで、`FluidRouterBlockEntity`(`ModularRouterBlockEntity`をJava継承として正しく継承している)に対しても本家の`ModuleMenu`/`AbstractModuleScreen`/`OpenGuiMessage`が本来のAPIのまま正しく機能するようになった。対象は本家(サードパーティMod)クラスのため`remap = false`が必要(`fg.deobf()`経由で既に実行時と同じメソッド名になっているため)。実機起動+実際にRouter GUI内でモジュール設定を開く操作で、Mixin内のログが実際に出力されることを確認済み。
+
+その後2026-08-23、上記だけでは「ショートカットから設定を変更しても、モジュールを再挿入しない限り実際の動作に反映されない」という副次的な不具合が判明した。原因は本家`ModuleSettingsMessage#handle`内のラムダ(`lambda$handle$1`)が、`MFLocatorMixin`が直しているのとは別に、同じ「本家ModularRouterBlockEntity型への完全一致BlockEntityTypeルックアップ」を独自にインライン展開して持っていたため。`ModuleSettingsMessageMixin`で対応したが、当初試した`@Redirect` + `@At(target = "...")`方式は、サードパーティクラス向けの`remap = false`がクラス内の全ての`@At(target=...)`文字列参照(Vanilla API呼び出し含む)にも及んでしまい、実機(PACKAGEDサーバー)でSRG名解決に失敗して`InjectionError`で起動クラッシュした。最終的に`@At(target=...)`文字列を一切使わない`@Inject(at = @At("HEAD"), cancellable = true)`方式に統一し、`lambda$handle$1`の処理内容そのものを通常のJavaコードとしてMixin内に丸ごと再実装(`ci.cancel()`で元処理を完全に置き換え)することで解決した。こちらも実機でショートカットからの設定変更が再挿入なしに反映されること、およびログ出力を確認済み。
+
+両Mixinとも、本プロジェクトが過去に複数回遭遇した「サードパーティModクラスへのMixinはバイトコード上は検証できても実機では発火しない」事象(`Knowledge/modularrouters-reflection-compiler-override-instead-of-mixin`参照)を踏まえ、実機起動+実際の操作+ログ出力確認までを経た上で導入している。
+
+さらに、`FluidRouterScreen`にも本家`ModularRouterScreen#keyPressed`/`mouseClicked`/`handleModuleConfig`と同等の操作(モジュール設定キーバインドまたは中クリックでその場設定を開く)を新規追加している。これは本家クラスのコピーではなく、本家の公開API(`MFLocator#moduleInRouter`・`OpenGuiMessage#openModuleInRouter`・本家自身の`PacketHandler#NETWORK`)を呼び出すだけの新規統合コードであり、`MFLocatorMixin`が`MFLocator#getRouter(Level)`を修正して初めて機能する。
 
 ### FluidDistributorModule / CompiledFluidDistributorModule: ModularRoutersからの移植について
 

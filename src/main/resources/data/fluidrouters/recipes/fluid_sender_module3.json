@@ -1,13 +1,10 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    " D ",
-    "DSD",
-    " D "
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "fluidrouters:fluid_sender_module_2" },
+    { "item": "minecraft:end_stone" },
+    { "item": "minecraft:ender_chest" }
   ],
-  "key": {
-    "D": { "item": "minecraft:diamond" },
-    "S": { "item": "fluidrouters:fluid_sender_module_2" }
-  },
   "result": { "item": "fluidrouters:fluid_sender_module_3", "count": 1 }
 }
