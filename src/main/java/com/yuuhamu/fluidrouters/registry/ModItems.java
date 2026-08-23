@@ -16,23 +16,6 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/**
- * FluidRoutersが追加するアイテム。
- *
- * モジュール類(Puller/Sender/Sender2/Sender3/Puller2/Distributor)は、本家ModularRoutersの
- * 実クラス(FluidModule1/FluidModule2/ModuleItem)を継承した拡張であり、
- * 本家のRouterに挿しても本家のCompiledModule実行パイプラインでそのまま動作する。
- *
- * アップグレード(Speed/Stack等)は独自実装を持たず、本家ModularRoutersが登録している
- * 実際のアイテム(me.desht.modularrouters.core.ModItems.SPEED_UPGRADE等)をそのまま
- * FluidRouterBlockEntityのアップグレードスロットで受け付ける。
- *
- * ただしTankUpgradeのみ例外で、本家に同名の概念が存在しない
- * (本家のFLUID_UPGRADE、ゲーム内表示名「Fluid Transfer Upgrade」は転送レート上限のみに影響し
- * タンク容量とは無関係、スタック上限35固定)このアドオン独自の新規アイテムであり、専用に
- * 実装している。ただし他のアップグレードと同様に既存のアップグレードスロットを共有する
- * (専用スロットは持たない)。
- */
 public class ModItems {
 
     public static final DeferredRegister<Item> REGISTRY =

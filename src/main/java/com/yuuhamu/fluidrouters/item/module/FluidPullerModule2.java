@@ -14,11 +14,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-/**
- * Puller Mk2。実クラス {@link FluidModule2}(スニーク+右クリックで同一ディメンション内の
- * 遠隔ターゲットを設定できる、射程制限つきの版)を継承した「Puller」プリセット。
- * 射程やターゲット検証など本家のTargetedModule/IRangedModuleのロジックをそのまま利用する。
- */
 public class FluidPullerModule2 extends FluidModule2 {
 
     private static final TintColor TINT_COLOR = new TintColor(128, 128, 255);
@@ -28,8 +23,6 @@ public class FluidPullerModule2 extends FluidModule2 {
         return TINT_COLOR;
     }
 
-
-    /** {@link FluidPullerModule#FluidPullerModule()}のコメント参照。 */
     public FluidPullerModule2() {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
@@ -38,13 +31,11 @@ public class FluidPullerModule2 extends FluidModule2 {
         });
     }
 
-    /** {@link FluidPullerModule#getMenuType()}のコメント参照(MenuScreens二重登録回避)。 */
     @Override
     public MenuType<? extends ModuleMenu> getMenuType() {
         return com.yuuhamu.fluidrouters.registry.ModMenuTypes.FLUID_MODULE_MENU.get();
     }
 
-    /** 【2026-07-20 修正】{@link FluidPullerModule#getDefaultInstance}参照。 */
     @Override
     public ItemStack getDefaultInstance() {
         ItemStack stack = super.getDefaultInstance();
@@ -53,7 +44,6 @@ public class FluidPullerModule2 extends FluidModule2 {
         return stack;
     }
 
-    /** 【2026-07-20 再修正】{@link FluidPullerModule#addExtraInformation}参照。 */
     @Override
     protected void addExtraInformation(ItemStack stack, List<Component> list) {
         int sizeBefore = list.size();

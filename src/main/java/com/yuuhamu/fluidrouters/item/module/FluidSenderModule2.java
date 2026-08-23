@@ -14,9 +14,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-/**
- * Sender Mk2。実クラス {@link FluidModule2} を継承した「Sender」プリセット。
- */
 public class FluidSenderModule2 extends FluidModule2 {
 
     private static final TintColor TINT_COLOR = new TintColor(149, 255, 93);
@@ -26,8 +23,6 @@ public class FluidSenderModule2 extends FluidModule2 {
         return TINT_COLOR;
     }
 
-
-    /** {@link FluidPullerModule#FluidPullerModule()}のコメント参照。 */
     public FluidSenderModule2() {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
@@ -36,13 +31,11 @@ public class FluidSenderModule2 extends FluidModule2 {
         });
     }
 
-    /** {@link FluidPullerModule#getMenuType()}のコメント参照(MenuScreens二重登録回避)。 */
     @Override
     public MenuType<? extends ModuleMenu> getMenuType() {
         return com.yuuhamu.fluidrouters.registry.ModMenuTypes.FLUID_MODULE_MENU.get();
     }
 
-    /** 【2026-07-20 修正】{@link FluidPullerModule#getDefaultInstance}参照。 */
     @Override
     public ItemStack getDefaultInstance() {
         ItemStack stack = super.getDefaultInstance();
@@ -51,7 +44,6 @@ public class FluidSenderModule2 extends FluidModule2 {
         return stack;
     }
 
-    /** 【2026-07-20 再修正】{@link FluidPullerModule#addExtraInformation}参照。 */
     @Override
     protected void addExtraInformation(ItemStack stack, List<Component> list) {
         int sizeBefore = list.size();

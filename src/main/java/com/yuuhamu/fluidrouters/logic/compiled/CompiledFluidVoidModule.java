@@ -9,21 +9,6 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 
 import javax.annotation.Nonnull;
 
-/**
- * Fluid Void Module用の独自CompiledModule。本家{@link CompiledVoidModule}を継承するが、
- * execute()は完全に上書きする。
- *
- * 本家CompiledVoidModule#executeは{@code router.getBufferItemStack()}(アイテムバッファの
- * 中身)をフィルターに掛けて破棄するアイテム用ロジックであり、液体には一切対応していない。
- * このクラスはそれをこのルーターの内部タンク({@link FluidRouterBlockEntity#getTank()})から
- * 直接吸収・破棄するロジックに完全置換する。
- *
- * フィルター判定は{@code getFilter().testFluid(Fluid)}(本家Filterクラスが既にFluid対応済み)を
- * 使う。Regulator Augmentは{@code getRegulationAmount()}(publicなpackage-private継承メソッド)を
- * そのまま利用し、「タンク内にこの量が残るまでは吸収する」本家アイテム版と同じ意味づけにする。
- * 転送量の上限は{@link FluidTransferUpgradeLogic#computeMaxTransfer}(Stack Upgrade/Fluid Stack
- * Augment反映済み)を再利用する。
- */
 public class CompiledFluidVoidModule extends CompiledVoidModule {
 
     public CompiledFluidVoidModule(ModularRouterBlockEntity router, ItemStack stack) {

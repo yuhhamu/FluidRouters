@@ -10,14 +10,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidUtil;
 
-/**
- * 【2026-08-23 JEI液体ドラッグ&ドロップ対応】
- *
- * 本家me.desht.modularrouters.integration.jei.GhostTargetと同一の変換ロジック。
- * ItemStackはそのままスロットへ設定し、FluidStackはFluidUtil.getFilledBucket()で
- * バケツ化してからModuleFilterMessageでサーバーへ送信する
- * (従来のバケツをアイテムとして手動配置してフィルター登録する動作と最終的に同じ経路を通る)。
- */
 record FluidModuleGhostTarget<I>(AbstractContainerScreen<?> gui, Slot slot) implements IGhostIngredientHandler.Target<I> {
 
     @Override

@@ -8,13 +8,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 
-/**
- * 注意: {@code CreativeModeTab}は1.19.3以降、Forgeが独自に拡張したレジストリ
- * ({@code ForgeRegistries.CREATIVE_MODE_TABS}、存在しない)ではなく、Vanilla側の
- * {@code net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB}(単数形)という
- * レジストリキー経由で登録する(F:\claude\MinecraftMods\Mod開発手順書.md、
- * AE2CraftPriority開発で実際にgradle buildして判明した既知の罠)。
- */
 public class ModCreativeTabs {
 
     public static final DeferredRegister<CreativeModeTab> REGISTRY =

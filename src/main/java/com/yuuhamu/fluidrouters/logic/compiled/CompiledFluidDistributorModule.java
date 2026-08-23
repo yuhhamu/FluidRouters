@@ -31,31 +31,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Fluid version of the real {@code me.desht.modularrouters.logic.compiled.CompiledDistributorModule}
- * (item-transfer version), with execute() replaced by fluid transfer logic.
- *
- * Why this class extends the real {@code CompiledDistributorModule} instead of implementing
- * {@code CompiledModule} directly: the real {@code ModuleItem#compile()} is final and simply
- * returns whatever the compiler (BiFunction, set in the constructor) produces. The router's
- * tick loop calls execute() on that exact object, so the compiler's return value has to be an
- * instance that is actually reachable from real code. {@code CompiledModule}'s base constructor
- * is package-private, so it can't be extended directly from outside the real mod's package;
- * a public real subclass ({@code CompiledDistributorModule}) is the extension point.
- *
- * License: this class ports structure/algorithm ideas from ModularRouters' (MIT, Copyright (c)
- * 2016 Des Herriott) {@code CompiledDistributorModule}; see {@code LICENSE-THIRD-PARTY.md}.
- */
 public class CompiledFluidDistributorModule extends CompiledDistributorModule {
 
-    /** Same 4 strategies as the real CompiledDistributorModule, kept as our own enum for GUI reuse. */
     public enum DistributionStrategy {
         ROUND_ROBIN, RANDOM, NEAREST_FIRST, FURTHEST_FIRST
     }
 
-    /** Same NBT key name as the real CompiledDistributorModule.NBT_STRATEGY (for GUI compatibility). */
     public static final String NBT_STRATEGY = "DistStrategy";
-    /** Same NBT key name as the real CompiledDistributorModule.NBT_PULLING (for GUI compatibility). */
+
     public static final String NBT_PULLING = "Pulling";
 
     private final Filter filter;
@@ -64,10 +47,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     private final DistributionStrategy strategy;
     private final boolean pulling;
 
-    /**
-     * Balancer Augment: see {@link com.yuuhamu.fluidrouters.item.augment.BalancerAugment}.
-     * Only takes effect while strategy == ROUND_ROBIN; otherwise the augment is a no-op.
-     */
     private final boolean balancerActive;
 
     private int nextTarget = 0;
@@ -129,7 +108,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return targetCap.map(handler -> transfer(fluidRouter, target, handler)).orElse(false);
     }
 
-    /** Real getEffectiveTarget() strategy-resolution logic, ported as-is. */
     private ModuleTarget pickTarget(FluidRouterBlockEntity router) {
         int n = targets.size();
         if (n == 1) return targets.get(0);
@@ -164,7 +142,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return null;
     }
 
-    /** Simulates whether fluid could actually move (in the configured direction) with this target. */
     private boolean okToTransfer(FluidRouterBlockEntity router, ModuleTarget t) {
         FluidTank tank = router.getTank();
         return resolveHandler(router, t).map(h -> {
@@ -202,25 +179,12 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return true;
     }
 
-    /** Per-target snapshot used only while computing the balanced distribution for one execute() call. */
     private record TargetInfo(ModuleTarget target, IFluidHandler handler, long amount, long capacity) {
         double fraction() {
             return capacity <= 0 ? 0.0 : (double) amount / (double) capacity;
         }
     }
 
-    /**
-     * Instead of sending one full batch to one target per tick (plain Round Robin), spreads
-     * (push) or drains (pull) fluid across every connected target so their fill percentages
-     * converge toward equal.
-     *
-     * Rather than looping 1mB at a time (which would need up to tens of thousands of
-     * {@code IFluidHandler} calls per execution at high Stack Upgrade multipliers - noticeably
-     * expensive), the exact final fill fraction each target should reach this tick is computed
-     * up front with simple arithmetic (see {@link #levelUp}), then each target receives exactly
-     * one real transfer call. Total real transfer calls per execution: at most
-     * {@code getMaxTargets()} (8), regardless of how large the per-tick transfer budget is.
-     */
     private boolean executeBalanced(FluidRouterBlockEntity router) {
         FluidTank tank = router.getTank();
         FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
@@ -320,17 +284,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return any;
     }
 
-    /**
-     * Classic "level up N containers of differing capacity with a limited amount of liquid"
-     * calculation: given fill levels sorted ascending and a budget to add, works out exactly
-     * how far each one rises so the lowest ones catch up to their neighbours before the whole
-     * group rises together, stopping once the budget runs out. O(n) - n is at most 8 here.
-     *
-     * @param level    fill fractions (0.0-1.0), sorted ascending
-     * @param capacity matching capacities (mB), same order as level
-     * @param budget   amount (mB) available to raise levels with
-     * @return the resulting fill fraction for each index (same order as the input)
-     */
     private static double[] levelUp(double[] level, double[] capacity, double budget) {
         int n = level.length;
         double[] result = level.clone();
@@ -361,7 +314,6 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return result;
     }
 
-    /** Resolves a target's FluidHandler, handling cross-dimension targets the same way the real remote-target logic does. */
     private LazyOptional<IFluidHandler> resolveHandler(FluidRouterBlockEntity router, ModuleTarget t) {
         Level routerLevel = router.getLevel();
         Level targetLevel;

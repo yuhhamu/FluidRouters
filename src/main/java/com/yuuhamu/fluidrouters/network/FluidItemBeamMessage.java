@@ -17,34 +17,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
 
-/**
- * サーバー→クライアント: {@link com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity}用の
- * ビームアニメーション({@link BeamData})同期パケット。
- *
- * 本家 {@code me.desht.modularrouters.network.ItemBeamMessage} を素直に使わない理由:
- * その {@code handle()} は
- * {@code level.getBlockEntity(pos, ModBlockEntities.MODULAR_ROUTER.get())}
- * ――Forgeが提供する「BlockEntityTypeが完全一致した場合のみ返す」型付きルックアップを使っており、
- * こちらの独自 {@code ModBlockEntities.FLUID_ROUTER}(型としては別インスタンス)では
- * 常にOptional.emptyになる。つまりサーバー側で本家の{@code router.addItemBeam(...)}経由の
- * 経路に乗せてしまうと、パケット自体は飛ぶがクライアント側で一致するブロックエンティティが
- * 見つからず握りつぶされ、ビームが一切描画されない
- * (= FluidRouterTankSyncMessageを独自実装した際と全く同じ原因のパターン)。
- * 受信側は{@code instanceof ModularRouterBlockEntity}(サブクラスを含む通常のポリモーフィックな
- * 判定)でルックアップするため、{@code FluidRouterBlockEntity}にも正しく届く。
- *
- * 【2026-07-21 表示方式変更】当初はベース色と液体の特徴色を1色にブレンドしていたが、
- * ユーザー要望により「中心にベース色(Pull=青/Send=緑)、その周りに液体の特徴色をまとわせる」
- * 二層表示に変更した。中心のビームは本家のBeamData/addItemBeamの仕組みをそのまま使い、
- * 周囲のハローは{@link FluidBeamHaloRenderer}が独自に描画する(本家の仕組みは1つの
- * {@code BeamData}に単一のRGBしか持てず、2色を同時に表現できないため)。
- *
- * 液体の「特徴色」({@code IClientFluidTypeExtensions#getTintColor()})はクライアント専用APIで、
- * 専用サーバーでも実行される送信側({@code addFluidBeam}、モジュールのexecute()から呼ばれ
- * 両論理サイドで動く)からは呼べない。そのためこのパケットは最終的な色を送らず、方向ベース色
- * (baseColor)と液体レジストリ名(fluidId)を生で送り、実際の特徴色取得は{@code handle()}
- * (クライアント側でのみ実行される)で行う。
- */
 public class FluidItemBeamMessage {
     private final BlockPos routerPos;
     private final BlockPos targetPos;

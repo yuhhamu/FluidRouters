@@ -10,16 +10,6 @@ import net.minecraft.world.inventory.Slot;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 【2026-08-23 JEI液体ドラッグ&ドロップ対応】
- *
- * 対象画面(S)のメニュー内にあるFilterSlot(本家ModularRoutersのフィルター用スロット実装)
- * すべてに対してGhost Ingredientのドロップ先ターゲットを生成する。
- * ロジックは本家me.desht.modularrouters.integration.jei.ModuleScreenGhostと同一だが、
- * FilterSlotはAbstractContainerMenuの標準フィールド(slots)経由で汎用的に取得できるため
- * ModuleMenuへのキャストは不要にしている(本家ModuleMenuに限らず、FilterSlotを含む
- * どのメニューにも対応できる)。
- */
 public class FluidModuleGhostIngredientHandler<S extends AbstractContainerScreen<?>> implements IGhostIngredientHandler<S> {
 
     @Override

@@ -23,18 +23,6 @@ import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 
-/**
- * FluidRouterブロック。本家 {@link ModularRouterBlock} を直接サブクラス化した無改変コピー。
- *
- * 本家側のオーバーライド(onRemove/getAnalogOutputSignal/use/getSignal/getDirectSignal/
- * canEntityDestroy/getExplosionResistance)はいずれも本家自身のBlockEntityType経由の
- * typedルックアップ({@code world.getBlockEntity(pos, ModBlockEntities.MODULAR_ROUTER.get())})
- * を使っており、Mixinで別のBlockEntityTypeに差し替えたこのブロックのBlockEntityは
- * 見つけられない。そのため、同じロジックをuntypedルックアップ({@code instanceof}判定)に
- * 差し替えて再オーバーライドしている(ロジック自体は本家と同一)。
- * newBlockEntity()/getTicker()は本家のロジックがそのまま(instanceofベースのため)動作するため
- * オーバーライドしていない。
- */
 public class FluidRouterBlock extends ModularRouterBlock {
 
     public FluidRouterBlock(Properties props) {
@@ -61,20 +49,6 @@ public class FluidRouterBlock extends ModularRouterBlock {
         return InteractionResult.PASS;
     }
 
-    /**
-     * 【2026-07-20】本家 {@link ModularRouterBlock#onRemove} は、アイテムドロップ等の処理を
-     * {@code world.getBlockEntity(pos, ModBlockEntities.MODULAR_ROUTER.get())}(typedルックアップ)の
-     * {@code ifPresent}内で行っており、実際にBlockEntityを除去する{@code super.onRemove(...)}
-     * (Vanilla Block側の{@code level.removeBlockEntity(pos)}呼び出し)まで、その
-     * {@code ifPresent}ラムダの中に含めてしまっている。
-     * このブロックのBlockEntityは別のBlockEntityTypeを持つため、そのtypedルックアップは常に
-     * 空判定となり、本家の{@code super.onRemove(...)}呼び出しが一度も実行されない。
-     * 結果として{@code level.removeBlockEntity(pos)}が呼ばれず、ブロックを破壊しても
-     * BlockEntity(GUI内容・流体ハンドラケーパビリティ含む)が実際には除去されず、
-     * 同座標に再設置した際にGUIの中身が残る/パイプ類が接続を保つバグの原因になっていた。
-     * そのため本家の{@code super.onRemove(...)}は呼び出さず、Vanilla標準の除去処理
-     * ({@code level.removeBlockEntity(pos)})を直接呼ぶことで本家準拠の破壊挙動を再現する。
-     */
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {

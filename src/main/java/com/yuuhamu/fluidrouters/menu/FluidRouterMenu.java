@@ -14,27 +14,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.items.SlotItemHandler;
 
-/**
- * FluidRouterのGUIコンテナ。本家 {@code me.desht.modularrouters.container.RouterMenu} の
- * スロット座標・quickMoveStackロジックをベースに使用する(本家RouterMenuは
- * ModBlockEntities.MODULAR_ROUTER.get()というtypedルックアップを使うため、Mixinで
- * BlockEntityTypeを差し替えたFluidRouterBlockEntityに対しては使えず、untyped版として
- * 再実装している)。
- *
- * 【2026-07-19 タンク化(Option A)】本家はバッファをアイテムスロット(バケツ等)として
- * GUIに表示するが、本MODは{@link FluidRouterBlockEntity#getTank()}の実タンクを
- * 液体ゲージとして{@code FluidRouterScreen}側で描画するため、バッファのアイテムスロット
- * 自体をこのMenuから廃止した。モジュール/アップグレードスロットのインデックスは
- * その分繰り上がっている。
- *
- * redstone/eco/energyDirectionの同期は本家と同じくContainerDataではなく、GUIを開いた際に
- * 送られる{@link com.yuuhamu.fluidrouters.network.FluidRouterSettingsMessage}によって
- * クライアント側BlockEntityのフィールドを直接書き換える方式を採用している
- * (本家ModularRouterScreen/RouterSettingsMessageと同じ設計)。energyの量だけは本家同様、
- * {@code router.trackedEnergy}(本家の{@code TrackedEnergy}実装をそのまま利用)でContainerData同期する。
- * タンクの中身はContainerDataではなく、BlockEntityのgetUpdateTag/handleUpdateTag経由の
- * ブロック更新同期を利用する({@link FluidRouterBlockEntity}参照)。
- */
 public class FluidRouterMenu extends AbstractContainerMenu {
 
     public static final int MODULE_SLOT_START = 0;
@@ -42,7 +21,6 @@ public class FluidRouterMenu extends AbstractContainerMenu {
     private static final int UPGRADE_SLOT_START = 9;
     private static final int UPGRADE_SLOT_END = 13;
 
-    /** タンクゲージの描画位置(旧バッファスロットと同じ位置)。FluidRouterScreen側から参照する。 */
     public static final int TANK_XPOS = 8;
     public static final int TANK_YPOS = 40;
 
@@ -145,10 +123,6 @@ public class FluidRouterMenu extends AbstractContainerMenu {
         return copyOfSourceStack;
     }
 
-    /**
-     * 本家AbstractMRContainerMenu#moveItemStackToの完全コピー。
-     * (スタック上限をスロット/アイテム双方の制限を尊重して正しく計算する修正版mergeItemStack)
-     */
     protected boolean moveItemStackTo(ItemStack stack, int startIndex, int endIndex, boolean reverseDirection) {
         boolean flag = false;
         int i = startIndex;
@@ -218,11 +192,6 @@ public class FluidRouterMenu extends AbstractContainerMenu {
             super(itemHandler, index, xPosition, yPosition);
         }
 
-        /**
-         * FluidRouterは液体専用のルーターのため、本家の実アイテムモジュール
-         * (Puller/Sender/Detector/Distributor等、isFluidModule()がfalseのもの)は
-         * 挿せないようにする。液体モジュール(isFluidModule()がtrueのもの)のみ許可する。
-         */
         @Override
         public boolean mayPlace(ItemStack stack) {
             return super.mayPlace(stack)

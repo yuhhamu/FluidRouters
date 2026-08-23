@@ -10,13 +10,6 @@ import net.minecraftforge.client.gui.widget.ExtendedButton;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 本家 me.desht.modularrouters.client.gui.widgets.button.TexturedButton の完全コピー。
- * 本家の実テクスチャ {@code modularrouters:textures/gui/widgets.png} をそのまま再利用する。
- * ツールチップは本家と同じく{@link ITooltipButton}経由(バニラの{@code setTooltip()}は使わない)。
- * 実際の描画は本家{@code AbstractMRContainerScreen#render()}と同じパターンで
- * {@link com.yuuhamu.fluidrouters.client.screen.FluidRouterScreen}側が行う。
- */
 public abstract class TexturedButton extends ExtendedButton implements ITooltipButton {
     @SuppressWarnings("removal")
     static final ResourceLocation TEXTURE = new ResourceLocation("modularrouters", "textures/gui/widgets.png");

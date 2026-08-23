@@ -2,23 +2,6 @@ package com.yuuhamu.fluidrouters.config;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 
-/**
- * FluidRouters独自のCOMMON設定。
- *
- * 本家ModularRoutersは液体転送に関するレート/容量計算を全く行わない
- * (本家自身は液体を一切扱わないため)。このアドオンの液体転送量・タンク容量は、
- * これまで{@link com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic}と
- * {@link com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity}に直接ハードコードされた
- * Java定数(基本転送量1000mB、Stack Upgrade上限6段=64倍、基礎タンク容量8000mB、
- * Tank Upgrade上限56個、1個あたり+1000mB)として実装されていた。
- *
- * 【2026-08-22】既知の制限「正確なconfig連動の転送レート数値」に対応するため、これらの値を
- * Forgeの{@link ForgeConfigSpec}経由で調整可能にした。本家のConfigHolder(fluidBaseTransferRate等、
- * 本家自身の液体転送――そもそも存在しない――向けの設定)とは名前空間・意味ともに独立した、
- * 本アドオン専用の設定ファイル({@code config/fluidrouters-common.toml})になる。
- * デフォルト値はこれまでのハードコード値と完全に一致させているため、既存ワールドの
- * 転送量・タンク容量は初回起動時点では一切変化しない。
- */
 public final class FluidRoutersConfig {
 
     public static final ForgeConfigSpec SPEC;

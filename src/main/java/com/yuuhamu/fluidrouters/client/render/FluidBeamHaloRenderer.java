@@ -17,23 +17,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 【2026-07-21 ビーム表示方式変更】ユーザー要望により、単純なブレンド(1色に混ぜる)ではなく
- * 「中心にベース色(Pull=青/Send=緑)、その周りに液体の特徴色をまとわせる」という
- * 二層表示に変更した。
- *
- * 本家 {@code BeamData}/{@code ModularRouterBER#renderBeamLine()} は1つの{@code BeamData}に
- * つき単一のRGBしか持てず、太い線・細い線の両方に同じ色を使う実装のため(色を変えられない)、
- * 「中心色は本家のビーム(細く明るい)、周囲は別の色」という表現は本家の仕組みだけでは不可能。
- * そのため本クラスは本家のビームとは完全に独立した、もう1本の「ハロー」線
- * (液体の特徴色・より太く・より透明)を同じ経路に重ねて描画する。本家のビーム
- * (中心のベース色)はそのまま{@link com.yuuhamu.fluidrouters.network.FluidItemBeamMessage}
- * 経由で描画され、このクラスはその周りに液体色の柔らかい輪郭を追加するだけの役割。
- *
- * 実装は本家 {@code ModuleTargetRenderer}/{@code ModularRouterBER#renderBeamLine} と同じ
- * パターン(静的リスト+{@code ClientTickEvent}で寿命管理、{@code RenderLevelStageEvent}で描画)
- * を踏襲している。
- */
 public class FluidBeamHaloRenderer {
 
     private static final class Entry {
@@ -61,11 +44,6 @@ public class FluidBeamHaloRenderer {
 
     private static final List<Entry> ACTIVE = new ArrayList<>();
 
-    /**
-     * ルーター→ターゲット(またはreversed指定でその逆)へのハロー線を1本登録する。
-     * {@link com.yuuhamu.fluidrouters.network.FluidItemBeamMessage#handle}から、本家の
-     * {@code BeamData}(ベース色)を追加するのと同時に呼ばれる。
-     */
     public static void add(BlockPos routerPos, BlockPos targetPos, int duration, int color, boolean reversed) {
         Vec3 routerVec = Vec3.atLowerCornerOf(routerPos).add(0.5, 0.5, 0.5);
         Vec3 targetVec = Vec3.atLowerCornerOf(targetPos).add(0.5, 0.5, 0.5);

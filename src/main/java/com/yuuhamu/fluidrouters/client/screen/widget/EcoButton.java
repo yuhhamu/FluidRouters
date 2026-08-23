@@ -6,12 +6,6 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/**
- * 本家ModularRouterScreen内の private EcoButton(TexturedToggleButton)の完全コピー。
- * ツールチップも本家と全く同じロジック(本家の実lang key
- * "modularrouters.guiText.tooltip.eco.true/false"、本家ConfigHolderの実設定値)を使う
- * (このMODの独自lang keyは使わない)。
- */
 public class EcoButton extends TexturedToggleButton {
     private static final XYPoint TEXTURE_XY = new XYPoint(80, 16);
     private static final XYPoint TEXTURE_XY_TOGGLED = new XYPoint(96, 16);

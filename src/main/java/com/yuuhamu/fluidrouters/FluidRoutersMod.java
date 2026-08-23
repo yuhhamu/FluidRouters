@@ -13,11 +13,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
-/**
- * FluidRouters: 液体を転送するFluidRouterブロックと、
- * Sender / Puller / Distributorの3種のモジュールを追加するMOD。
- * ModularRoutersのアイテム転送を液体版に置き換えた設計。
- */
 @Mod(FluidRoutersMod.MODID)
 public class FluidRoutersMod {
 

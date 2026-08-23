@@ -11,18 +11,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/**
- * 本家 me.desht.modularrouters.network.RouterSettingsMessage の完全コピーだが、
- * 本家メッセージの{@code w.getBlockEntity(pos, ModBlockEntities.MODULAR_ROUTER.get())}という
- * typedルックアップをuntyped版({@code instanceof FluidRouterBlockEntity})に差し替えている。
- * これはMixinでBlockEntityTypeを{@code ModBlockEntities.FLUID_ROUTER}に差し替えている
- * FluidRouterBlockEntityに対しては、本家のtypedルックアップが失敗する(該当BlockEntityTypeでは
- * ヒットしない)ために必要な変更。
- *
- * 送受信のタイミング・ペイロード形式・意味は本家RouterSettingsMessageと完全に同一:
- * - サーバー→クライアント: GUIを開いたタイミングで現在の設定を同期
- * - クライアント→サーバー: GUI上のボタン操作をサーバーに反映
- */
 public class FluidRouterSettingsMessage {
     private final boolean ecoMode;
     private final RouterRedstoneBehaviour redstoneBehaviour;

@@ -10,16 +10,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/**
- * サーバー→クライアント: {@link FluidRouterBlockEntity}のタンクの中身が変化したことを
- * 明示的にクライアントへ伝えるパケット。
- *
- * タンクの中身はgetUpdateTag/handleUpdateTag経由(ブロック更新に相乗りする方式)でも
- * 一応同期されるが、GUIを開いたまま外部Capability(パイプ等)経由で少量ずつ継続的に
- * 変化するケースでの反映が遅い/更新されないことがあったため、
- * {@link FluidRouterBlockEntity}のタンクの{@code onContentsChanged()}から毎回
- * 明示的にこのパケットを送ることで確実に同期する。
- */
 public class FluidRouterTankSyncMessage {
     private final BlockPos pos;
     private final CompoundTag tankNbt;
