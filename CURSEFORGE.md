@@ -37,6 +37,8 @@ All of the base mod's real upgrade items (Speed / Stack / Muffler / Camouflage /
 
 No known limitations at this time.
 
+Note: the author isn't fully happy with the current item/block textures yet, so they may change in a future update.
+
 ## Credits
 
 - Developed by yuuhamu
@@ -88,6 +90,8 @@ Copyright (c) 2026 yuuhamu
 ## 既知の制限
 
 現時点で既知の制限はありません。
+
+注記: 現在のアイテム・ブロックのテクスチャには作者自身まだ満足しておらず、今後のアップデートで変更される可能性があります。
 
 ## クレジット
 
