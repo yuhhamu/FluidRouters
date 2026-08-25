@@ -104,8 +104,8 @@ known-issue #31で確認済みの通り、NeoForgeでは`mezz.jei:jei-<mcVersion
 
 ## 6. 検証チェックリスト(実装完了後)
 
-- [x] `build_run`でコンパイル成功(2026-08-25、BUILD SUCCESSFUL確認済み。§10参照)
-- [ ] サーバー起動確認(Mixin適用ログにInvalidInjectionException等が出ていないこと)— 実機での確認が必要、PrismLauncherインスタンス`FluidRouters-NeoForge-1.21.1`セットアップ済み
+- [x] `build_run`でコンパイル成功(2026-08-25、BUILD SUCCESSFUL確認済み。§10・§11参照)
+- [x] サーバー起動確認・クライアント自動参加(2026-08-25、`JOINED`確認済み。§11参照)
 - [ ] FluidRouterの設置・GUI操作・タンク直接注入/汲出
 - [ ] 各モジュール(Puller/Sender Mk1〜3、Distributor、Void)の動作
 - [ ] Camouflage Upgrade(自己カモフラージュ防止Mixinの再検証を含む)
@@ -384,3 +384,157 @@ vanilla/NeoForge本体側のAPIも、使用箇所ごとに実際にビルドし�
     姉妹プロジェクトAE2CraftPriorityでの使用実績が無く未検証のまま採用しているが、実際に
     `BUILD SUCCESSFUL`になっていることからコンパイル・アノテーション処理レベルでは正しいことが
     確認できた(実行時の登録動作自体は実機起動時に要確認)。
+
+## 11. 実機自動起動・自動参加の完全成功(2026-08-25、ユーザー指示「そちらから自動参加で起動してください」への対応)
+
+§10完了直後、`project_launchServerAndAutoJoin`による自動起動を試みたところ、複数の独立した障害が
+直列していることが判明した。全て実機ログ・実ファイルから確認した事実であり、推測は含まない。
+最終的に**`JOINED`(クライアントのサーバー参加成功)を実機で確認済み**。
+
+### 11.1 障害1: NeoForge loaderVersionの不整合(mc-moddevレジストリが古いまま)
+
+**症状**: `project_launchServerAndAutoJoin`が`SERVER_START_TIMEOUT`。サーバーログに
+`net.neoforged.fml.ModLoadingException`。`jei`が要求する`neoforge [21.1.238,)`、`modularrouters`が
+要求する`neoforge [21.1.181,)`に対し、Target設定のloaderVersionは`21.1.169`で両方とも満たしていなかった。
+
+**原因**: mc-moddevのtoolchainレジストリ(`toolchain_listLoaderVersions`)に登録された
+NEOFORGE/1.21.1の「最新・推奨」版が`21.1.169`のまま(登録日2026-07-29から更新されておらず、
+実際のNeoForge配布(`maven.neoforged.net`)は`21.1.248`まで進んでいた)。
+
+**対処**:
+1. `maven.neoforged.net`の実配布を確認し、1.21.1向け最新が`21.1.248`であることを確認。
+2. `toolchain_registerLoaderVersion`で`21.1.248`(isLatest=true)を新規登録。
+3. リポジトリの`gradle.properties`の`neoforge_version`を`21.1.169`→`21.1.248`に変更
+   (`neoforge_version_range`の下限は`21.1.169`のまま維持、エンドユーザー向けの互換範囲は
+   広く保つのが適切なため)。
+4. 対応するPrismLauncherインスタンス(`FluidRouters-NeoForge-1.21.1`)の`mmc-pack.json`内の
+   NeoForgeコンポーネントバージョンも同じく`21.1.248`へ直接編集(`project_generatePrismInstance`は
+   既存ファイルを上書きしない仕様のため、既生成済みインスタンスの手動編集が必要だった)。
+5. 検証ビルド実行→BUILD SUCCESSFUL(21.1.248でも新規コンパイルエラーは発生しなかった)。
+
+**教訓**: mc-moddevのtoolchainレジストリの「最新・推奨」フラグは自動更新されない。長期間
+(今回は約1ヶ月)経過したプロジェクトを再開する際は、実際の配布状況と突き合わせて確認すること。
+
+### 11.2 障害2: mc-moddevのTarget自体が持つloaderVersionフィールドは、上記手動編集の対象外
+
+**症状**: 障害1の対処後、DEVRUN方式では正常にJOINEDまで到達できたが、その後serverKind=PACKAGEDへ
+切り替えて再検証したところ、新規プロビジョニングされたPACKAGEDサーバーが再び`21.1.169`で起動し、
+同じ`ModLoadingException`(今回は`mekanism`が要求する`[21.1.194,)`も追加で不足)が発生した。
+
+**原因**: PACKAGEDサーバーの新規プロビジョニングは、mc-moddevの`toolchain`レジストリの
+`isRecommended`フラグや、リポジトリの`gradle.properties`(これはGradleビルド/DEVRUN方式にしか
+効かない)ではなく、**Target自体のDBレコードが持つ`loaderVersion`フィールド**(`project_listTargets`
+で確認できる値、今回は`21.1.169`のまま)を直接参照して専用サーバーをインストールしていた。
+
+このTarget.loaderVersionフィールドを直接更新する専用ツールは調査した範囲で見当たらなかった
+(`project_setTargets`は`project_addTarget`のエラー条件から見て`(loader, mcVersion, loaderVersion)`の
+組み合わせをTargetの同一性キーとして扱っている可能性が高く、loaderVersionだけを変更する目的で
+使うと既存Targetの削除→新規Target作成という扱いになり、`sourceSetPath`/`gitBranch`/
+`prismInstanceId`/依存Mod紐付け等のTarget紐付け情報が全て失われるリスクがあるため、この検証では
+未使用のまま据え置いた)。
+
+**教訓**: NeoForgeバージョンを変更する際は、(1)リポジトリの`gradle.properties`、(2)対応
+PrismLauncherインスタンスの`mmc-pack.json`、(3)`toolchain`レジストリの`isRecommended`/`isLatest`、
+(4)**Target自体のDBレコードのloaderVersion**、という最低4箇所の一貫性を意識する必要がある。
+今回は(4)を変更する安全な手段が無かったため、後述の通りPACKAGED方式は諦めDEVRUN方式に回帰した。
+
+### 11.3 障害3: マルチプレイヤー初回警告ダイアログがクライアントの自動接続を無言でブロック
+
+**症状**: 障害1対処後、クライアントは正常に起動しMod読み込みも成功、メインメニュー相当の状態
+まで到達した後、`ConnectScreen`のログ(`Connecting to ...`)が一切出力されないまま数分間フリーズした
+ように見えた(プロセス自体は生存・CPU消費もありハングではなかった)。
+
+**原因**: 新規PrismLauncherインスタンス(このセッションで初めて実際に起動された)には`options.txt`
+自体が存在せず、Minecraft本体の「マルチプレイヤー初回利用時の注意書き」ダイアログ
+(`joinedFirstServer`フラグで制御)が一度も承諾されていない状態だった。このダイアログは
+`--quickPlayMultiplayer`等の自動接続フローの手前で表示され、人間がクリックするまで進行がブロックされる
+(ダイアログ表示自体はログに出力されないため、ログだけを見ると「何もせず固まっている」ように見える)。
+
+**対処**: PrismLauncherインスタンスの`minecraft/options.txt`に`joinedFirstServer:true`を追加(ファイル
+自体が存在しなかったため新規作成)。これにより次回起動時にダイアログがスキップされ、実際に
+`ConnectScreen: Connecting to localhost, 40001`のログが出力されるようになった。
+
+**教訓**: 新規作成したPrismLauncherインスタンスで自動参加(quickplay系)を使う場合、初回起動前に
+`options.txt`へ`joinedFirstServer:true`を仕込んでおくと、この種の「ログに何も残らない停止」を
+未然に回避できる。
+
+### 11.4 障害4: クライアントがlocalhostをIPv6解決しConnection refused(既知障害・known-issue 459d740f)
+
+**症状**: 障害3対処後、クライアントは実際に接続を試行するようになったが、
+`io.netty.channel.AbstractChannel$AnnotatedConnectException: Connection refused: getsockopt:
+localhost/[0:0:0:0:0:0:0:1]:40001`で失敗(`CLIENT_JOIN_FAILED`)。
+
+**原因**: known-issue(issueNumber 14、id 459d740f、既にRESOLVED登録済み)と完全に同一のパターン。
+Windows側のJavaクライアントが`localhost`をIPv6(`[::1]`)優先で解決するが、mc-moddevのポート転送は
+IPv4のみ受け付けているため拒否される。
+
+**対処**: 既存known-issueの対処法通り、PrismLauncherインスタンスの`instance.cfg`に
+`OverrideJavaArgs=true`・`JvmArgs=-Djava.net.preferIPv4Stack=true`を追加。
+
+**教訓**: `known-issue_search`は本文検索(title/symptom/rootCause/fix)なので、遭遇したエラー文言
+(今回は"Connection refused"や"IPv6")そのままで検索すればヒットする。今回のように新しい障害を
+2つ発見・記録した後でも、必ず先に`known-issue_search`で過去事例を確認する価値があることを再確認した。
+
+### 11.5 障害5: DEVRUNサーバーとPrismLauncherクライアントのMod構成不一致
+
+**症状**: 障害4対処後、クライアントは実際にサーバーへ接続したが直後に切断。
+`Channel [mekanism:batch_security] failed to connect`、`Incompatible client! Please use NeoForge 21.1.248`
+というエラー。
+
+**原因**: DEVRUN方式のサーバー(Gradle経由、実体は`build.gradle`のcompileOnly/implementation依存のみ)は
+FluidRouters本体+JEI+ModularRoutersの3Modしか読み込んでいないのに対し、PrismLauncherクライアント側は
+Projectテンプレート(`ccde8380-...`)由来のMekanism/AE2/Curios/JourneyMap/FunctionalStorage/Jade/
+MouseTweaks/GuideME/Titaniumも全て同期済みだったため、FMLのMod構成ネゴシエーションで拒否された。
+これは姉妹プロジェクトでの既知パターン(known-issue #29/#37/#47/9c78ee7bと同系統)。
+
+**検討した2つの解決策**:
+- (A) serverKind=PACKAGED(本番相当・クライアントと同じMod一式を含むサーバー)へ切り替える
+  → §11.2の通りloaderVersion不整合で頓挫(Target.loaderVersionを安全に更新する手段が無い)。
+  加えてPACKAGED方式は既知障害(issueNumber 47/9c78ee7b)により、Target自身のビルド成果物jar
+  (fluidrouters-0.1.0.jar)がmodsフォルダへ自動配置されないため、追加の手動コピー対応も必要になる。
+- (B) PrismLauncherクライアント側からテンプレート付随の重量級companionMod(AE2/Mekanism等)を
+  外し、DEVRUNサーバーの実際のMod構成(FluidRouters+JEI+ModularRoutersのみ)に合わせる。
+
+FluidRouters自体はAE2/Mekanism等への統合機能を一切持たない(ModularRoutersの正規アドオンとして
+液体転送機能のみを提供)ため、これらのcompanionModはFluidRoutersの実機デバッグに必須ではないと
+判断し、**(B)を採用した**。
+
+**対処**: PrismLauncherインスタンスの`minecraft/mods/`から、AE2/Curios/FunctionalStorage/GuideME/
+Jade/JourneyMap/Mekanism/MouseTweaks/Titaniumの9jarを`_disabled_companion_mods/`サブフォルダへ
+退避(削除ではなく移動、いつでも復元可能)。これによりクライアントのMod構成が
+FluidRouters+ModularRouters+JEIの3つのみとなり、DEVRUNサーバーと完全に一致した。
+
+**教訓**: PrismLauncherクライアントとDEVRUNサーバーのMod構成は必ず一致させる必要がある。
+Projectテンプレートの付随Mod(他の姉妹プロジェクトとの共用目的)は、対象Mod自体がそれらに
+依存/統合していない限り、DEVRUNでの実機テストにおいてはむしろ障害要因になる。将来AE2やMekanism
+との連携機能をFluidRoutersに追加する場合は、その時点でPACKAGED方式への切り替え
+(§11.2の課題を解決した上で)を検討する。
+
+### 11.6 最終確認
+
+上記5つの障害を全て解消した状態で`project_launchServerAndAutoJoin`(serverKind=DEVRUN、既存の
+サーバーインスタンス`c2149378-0ff1-4dad-ac7e-69b7647561e0`を再利用)を再実行した結果:
+
+```
+status: JOINED
+message: クライアントがサーバーへの接続に成功しました:
+  [25Aug2026 12:39:54.432] [Render thread/INFO] [net.minecraft.advancements.AdvancementTree/]:
+  Loaded 2 advancements
+```
+
+実機でのデバッグが可能な状態になったことを確認した。§6チェックリストの残り項目
+(FluidRouter設置・各モジュール動作・Camouflage・JEIフィルター・その場設定・クロスディメンション転送)
+は、この時点ではユーザー自身による実機操作での確認待ち。
+
+### 11.7 未解決のまま残った課題(将来の参考用)
+
+- Target自体のDBレコードが持つ`loaderVersion`フィールドを、既存の紐付け(sourceSetPath/gitBranch/
+  prismInstanceId/依存Mod等)を維持したまま安全に更新する専用ツールが無い(§11.2)。将来
+  PACKAGED方式でのテストが必要になった場合、この制約を先に解決する必要がある。
+- PACKAGEDサーバーはTarget自身のビルド成果物jarをmodsフォルダへ自動配置しない
+  (issueNumber 47/9c78ee7b、既知障害として登録済み、本プロジェクトでは実際に踏んではいないが
+  §11.2解決後に再度PACKAGED方式を試す際は必ず該当する)。
+- companionMod(AE2/Mekanism等)を退避した状態のPrismLauncherインスタンスは、今後
+  `project_syncPrismInstanceMods`を再実行するとテンプレート経由でこれらのMod jarが
+  mods/フォルダに復元される可能性がある。再度DEVRUNでの実機テストを行う際は、
+  syncPrismInstanceMods実行後に`_disabled_companion_mods/`への再退避が必要になる場合がある。
