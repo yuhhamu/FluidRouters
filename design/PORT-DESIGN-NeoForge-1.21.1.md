@@ -983,3 +983,92 @@ BuildingGadgetsAE2Requestプロジェクトで一度確認・記録されてい�
 3. 呼び出し自体が起きていない場合、`onContentsChanged()`を誘発する`fill()`/`drain()`呼び出しが
    本当に`fluidRouter.getTank()`(同一インスタンス)に対して行われているかを再確認する
    (§14.2のリフレクション経由の`doTransfer`呼び出し周辺)。
+
+## 16. 適正ツール(採掘ツール)未設定の修正(2026-08-25)
+
+### 16.1 症状と原因
+
+ユーザーから「適正ツールが設定されていません」との報告。`FluidRouterBlock`の登録
+(`ModBlocks.java`)では`BlockBehaviour.Properties`に`.requiresCorrectToolForDrops()`は
+設定済みだったが、実際に「どのツール(種別・ティア)が適正か」を定義するvanillaのタグ
+(`minecraft:mineable/pickaxe`・`minecraft:needs_iron_tool`)への追加が完全に欠落していた
+(`src/main/resources/data/minecraft/`ディレクトリ自体が存在しなかった)。`requiresCorrectToolForDrops()`
+が有効な状態でどのツールタグにも該当しないブロックは、どんな採掘ツールを使ってもドロップが
+発生しない(=適正ツールが存在しない状態)になる。
+
+ModularRouters本家の`modular_router`ブロックが同じ`minecraft:mineable/pickaxe`・
+`minecraft:needs_iron_tool`タグ構成(鉄ツルハシ以上)を採用していることを実際の
+ModularRoutersビルド済みjar(`data/minecraft/tags/block/`配下)を展開して確認した上で、
+同じ構成をFluidRouterブロックにも追加した。
+
+### 16.2 修正内容
+
+NeoForge 1.21.1(タグフォルダ名が`tags/blocks`から`tags/block`に単数形へ変更された後のバージョン):
+- `src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json`(新規)
+- `src/main/resources/data/minecraft/tags/block/needs_iron_tool.json`(新規)
+
+Forge 1.20.1(タグフォルダ名は旧来の複数形`tags/blocks`):
+- `src/main/resources/data/minecraft/tags/blocks/mineable/pickaxe.json`(新規)
+- `src/main/resources/data/minecraft/tags/blocks/needs_iron_tool.json`(新規)
+
+いずれも内容は`{"values": ["fluidrouters:fluid_router"]}`。両Targetとも`build_run`で
+BUILD SUCCESSFUL確認済み。1.20.1向けはユーザーからの「1.20.1でも発生している可能性がある」
+という指摘を受けて同時に修正したが、実機起動確認は1.21.1側でのみ実施(1.20.1はビルド確認のみ)。
+
+### 16.3 教訓
+
+- `.requiresCorrectToolForDrops()`はJavaのBlock.Propertiesだけで完結する設定ではなく、
+  実際の採掘ツール判定はvanillaのブロックタグ(データ側)に依存する。Java側の実装だけを見て
+  「設定済み」と判断せず、`src/main/resources/data/minecraft/tags/`配下の実ファイルの有無を
+  必ず確認すること。
+- 複数バージョンに同一Modを移植している場合、この種の「データ側の設定漏れ」は移植時に
+  機械的にコピーされないため、新バージョンのTargetだけでなく既存バージョンのTargetも
+  合わせて確認する価値がある(今回は1.20.1側も同じ欠落があった)。
+- MC 1.21以降はブロックタグのフォルダ名が`tags/blocks`(複数形)から`tags/block`(単数形)に
+  変更されている。バージョンをまたいで同じ内容をコピーする際はこの点に注意する。
+
+### 16.4 訂正: 本家ModularRoutersのブロックプロパティに完全一致させる修正(2026-08-25)
+
+上記16.1〜16.2の初回修正は「独自に`.strength(3.5F)`+`.requiresCorrectToolForDrops()`」という
+FluidRouters独自の値のまま、タグだけを追加する内容だった。しかしユーザーから「本家ModularRoutersの
+コードを調査し、同等の硬度・適正ツールに設定してほしい」との訂正指示があったため、
+`me.desht.modularrouters.core.ModBlocks`をjavapで逆アセンブルして`modular_router`ブロックの
+実際の`BlockBehaviour.Properties`構築コードを直接確認した。
+
+**本家ModularRoutersの実際のProperties(javap実測)**:
+```java
+BlockBehaviour.Properties.of()
+    .mapColor(MapColor.METAL)
+    .strength(1.5F, 6.0F)   // strength(硬度, 爆発耐性) の2引数オーバーロード
+    .sound(SoundType.METAL)
+    .noOcclusion()
+```
+`requiresCorrectToolForDrops()`は本家では**呼ばれていない**(`ModularRouterBlock`クラス自体も
+このメソッドをオーバーライドしていない)ことをjavapのメソッド一覧で確認した。つまり本家は
+「鉄ツルハシ以上だとブロックタグにより採掘速度が上がるが、素手や木/石ツルハシでもドロップ自体は
+発生する」設計であり、§16.1で追加した`.requiresCorrectToolForDrops()`(既存コード、今回のセッション
+より前から存在)は本家と異なる、より厳しい挙動になっていた。
+
+これに合わせ、FluidRouters側の`ModBlocks.java`(NeoForge 1.21.1・Forge 1.20.1の両方)を
+本家と完全に同じ値へ修正した:
+```java
+BlockBehaviour.Properties.of()
+    .mapColor(MapColor.METAL)
+    .strength(1.5F, 6.0F)
+    .sound(SoundType.METAL)
+    .noOcclusion()
+```
+(`.requiresCorrectToolForDrops()`は削除、硬度3.5F→1.5F/6.0Fに変更、`SoundType.METAL`を新規追加)。
+§16.2で追加した`mineable/pickaxe`・`needs_iron_tool`タグは本家と同一構成のため据え置き
+(採掘速度ボーナスの対象ツールとしては引き続き機能する)。両Targetとも`build_run`で
+BUILD SUCCESSFUL確認済み。
+
+### 16.5 検証中に再遭遇した既知の問題(PrismLauncherクライアントのmodsフォルダ復元)
+
+このビルド確認のためのサーバー再起動時、既知の"PrismLauncherクライアントのmodsフォルダが
+起動のたびにテンプレートから復元され、無効化していたコンパニオンMod(AE2/Curios/
+FunctionalStorage/GuideME/JourneyMap/MouseTweaks/Titanium)が復活する"現象に再度遭遇し、
+`Incompatible client! Please use NeoForge 21.1.248`(AE2のチャンネルがサーバー側に無いことが
+原因)でクライアント接続に失敗した。`D:\Program Files\PrismLauncher\instances\
+FluidRouters-NeoForge-1.21.1\minecraft\mods\`を直接確認し、該当7つのjarを
+`_disabled_companion_mods`サブフォルダへ再度退避することで解消した。

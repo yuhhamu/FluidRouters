@@ -4,6 +4,7 @@ import com.yuuhamu.fluidrouters.FluidRoutersMod;
 import com.yuuhamu.fluidrouters.block.FluidRouterBlock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -17,7 +18,7 @@ public class ModBlocks {
     public static final DeferredHolder<Block, Block> FLUID_ROUTER = REGISTRY.register("fluid_router",
             () -> new FluidRouterBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
-                    .strength(3.5F)
-                    .requiresCorrectToolForDrops()
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.METAL)
                     .noOcclusion()));
 }
