@@ -108,7 +108,7 @@ public class ClientModEvents {
                     return t.getItemTint().getRGB();
                 }
             }
-            return 0xFFFFFF;
+            return 0xFFFFFFFF;
         }, items);
     }
 }

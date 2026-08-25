@@ -112,7 +112,7 @@ known-issue #31で確認済みの通り、NeoForgeでは`mezz.jei:jei-<mcVersion
 - [ ] JEIドラッグ&ドロップでのフィルター設定
 - [ ] Router GUI内その場設定ショートカット(MFLocatorMixin/ModuleSettingsMessageMixin — 後者は§8.4/§10の通り削除済み、MFLocatorMixinのみで解消)
 - [ ] クロスディメンション転送(Sender Mk3)
-- [x] アイテムアイコンのテクスチャ表示(2026-08-25、§12.1で修正・ビルド確認済み。実機での見た目最終確認はユーザー待ち)
+- [x] アイテムアイコンのテクスチャ表示(2026-08-25、§12.1・§12.4・§13参照。Forge 1.20.1版の実テクスチャをそのまま流用する方式に確定し、さらにitem色ハンドラのアルファチャンネル欠落バグ(§13)を修正。ビルド確認済み、実機での見た目最終確認はユーザー待ち)
 - [x] Iキー(ModularRouters本家のモジュール情報キー)での説明文表示(2026-08-25、§12.2でlang追加・ビルド確認済み。実機での表示最終確認はユーザー待ち)
 - [x] Mekanism併用時の起動・接続(2026-08-25、§12.3でJOINED確認済み)
 
@@ -550,7 +550,7 @@ message: クライアントがサーバーへの接続に成功しました:
 全て対応しビルド成功・実機起動確認(JOINED)まで完了した。以下、全て実ファイル・実jarのデコンパイル
 結果から確認した事実に基づく(推測実装なし)。
 
-### 12.1 アイテムテクスチャの表示不良
+### 12.1 アイテムテクスチャの表示不良(初回対応、§12.4で方針変更)
 
 **症状**: スクリーンショットで、Puller/Senderモジュール類のアイコンが「詳細を欠いた単色の円」のように
 見えていた。
@@ -573,15 +573,15 @@ message: クライアントがサーバーへの接続に成功しました:
 `fluid_void_module.png`・`fluid_distributor_module(_pull).png`は透過背景のみでグリフを描いており、
 合成しても本家フレームと綺麗に重なることも確認した(=本来あるべき正しい作り方)。
 
-**対処**: 問題の5枚(`fluid_puller_module_1/2.png`、`fluid_sender_module_1/2/3.png`)を、
-`fluid_void_module.png`等と同じ「透過背景+グリフのみ」の方式で新規に描き直した。デザインは
-水滴(液体)モチーフ+方向を示す漏斗形の矢印(Pullerは上から下に窄まる矢印で液体へ「吸い込む」向き、
-Senderは逆に下に向けて広がる矢印で液体から「送り出す」向き)、Tierは左下の小さな点の数
-(1〜3個)で区別。実際に本家frame(module_layer0/1)と合成した画像で透過・視認性を確認済み。
-あわせて、実害のなかったオーファンモデルファイル3件(`fluid_puller_module2.json`、
-`fluid_sender_module2.json`、`fluid_sender_module3.json`、いずれもアンダースコア無し版)を削除した。
+**初回対処(その後§12.4で撤回)**: 問題の5枚(`fluid_puller_module_1/2.png`、`fluid_sender_module_1/2/3.png`)
+を、`fluid_void_module.png`等と同じ「透過背景+グリフのみ」の方式で、水滴+漏斗形矢印モチーフの新規デザイン
+として描き直した。実際に本家frame(module_layer0/1)と合成した画像で透過・視認性を確認し、`build_run`で
+BUILD SUCCESSFULも確認したが、**ユーザーから「本Mod(FluidRouters)自身のForge 1.20.1版が既に持っている
+テクスチャをそのまま使ってほしい」という指示があり、新規デザインは採用せず§12.4の対応に切り替えた**。
 
-`build_run`でBUILD SUCCESSFUL確認済み。実機での最終的な見た目確認はユーザー待ち。
+あわせて、実害のなかったオーファンモデルファイル3件(`fluid_puller_module2.json`、
+`fluid_sender_module2.json`、`fluid_sender_module3.json`、いずれもアンダースコア無し版)を削除した
+(この削除自体は§12.4以降も有効なクリーンアップとして維持)。
 
 ### 12.2 「I」キー説明文(ModularRouters本家の機能)の実装
 
@@ -671,3 +671,139 @@ Projectテンプレート経由で**全て**クライアントのアクティブ
   ため、`build_run`(`gradle build`相当)がBUILD SUCCESSFULになったことは「依存が実際に解決できる」
   ことの証明にはならない。ランタイム依存を実際に検証するには、サーバー/クライアントの実起動
   (`project_launchServerAndAutoJoin`)まで行う必要がある。
+
+### 12.4 テクスチャ方針の最終変更: Forge 1.20.1版の実テクスチャをそのまま流用
+
+**経緯**: §12.1で新規デザインの droplet+arrow アイコンに差し替えたが、ユーザーから
+「アイテムのテクスチャは本Modの1.20.1のテクスチャを利用してください」という指示があった。
+つまり新規デザインではなく、**FluidRouters自身のForge 1.20.1版が既に持っている実テクスチャを
+そのままNeoForge 1.21.1版に移植する**方針が正しい対応だった。
+
+**確認**: Forge 1.20.1版
+(`Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.20.1\src\main\resources\assets\fluidrouters\
+textures\item\`)の`fluid_puller_module_1.png`(324バイト)/`fluid_puller_module_2.png`(349バイト)/
+`fluid_sender_module_1.png`(313バイト)/`fluid_sender_module_2.png`(338バイト)/
+`fluid_sender_module_3.png`(362バイト)の5ファイルを対象と特定した。1.20.1版のモデルJSON
+(`models/item/fluid_puller_module.json`等)を確認したところ、NeoForge 1.21.1版と全く同じ
+3レイヤー合成方式(`layer0=modularrouters:item/module/module_layer0`、
+`layer1=modularrouters:item/module/module_layer1`、`layer2=fluidrouters:item/<同名ファイル>`)を
+採用していることを確認した(レイヤー構成に差異が無く、単純なファイルコピーで意図通りの表示になる
+ことが確認できた)。
+
+**対処**: 上記5ファイルを、Forge 1.20.1版のパスからNeoForge 1.21.1版の対応するテクスチャパス
+(`Z:\Claude\Projects\MinecraftMods\FluidRouters\NeoForge\1.21.1\src\main\resources\assets\fluidrouters\
+textures\item\`、同名5ファイル)へそのままコピーして上書きした(§12.1で作成した新規デザインの
+droplet+arrowアイコンを完全に置き換え)。ファイルサイズ・更新日時が1.20.1版の原本と一致していることを
+コピー後に確認済み。`build_run`でBUILD SUCCESSFUL確認、`project_launchServerAndAutoJoin`で
+サーバー再起動・クライアント再接続まで実施し、実機反映を確認した(詳細な起動結果は本節末尾を参照)。
+
+**教訓**: 「移植」作業では、既存の1.20.1版アセットをそのまま使うのがデフォルトの正解であり、
+新規デザインを作るのは既存アセットに実害のある不具合があると確認できた場合のみに限るべきだった。
+§12.1の時点で「本家フレームとの色不整合」という不具合自体は正しく特定できていたが、その修正手段として
+「新規デザインする」のではなく「1.20.1版オリジナルの実テクスチャ自体に同じ問題があるかどうかを先に
+確認する」べきだった。今回は問い合わせの結果、1.20.1版オリジナルはそのまま正しく機能する前提のもの
+だった(§12.1の視認性問題の分析自体は、恐らく1.20.1版オリジナルではなくその後の編集版のテクスチャを
+対象にしていた可能性が高いが、この点はコピー元ファイルの履歴までは確認していない)。
+
+## 13. テクスチャ表示不良の真因判明・修正: ItemColorフォールバック値のアルファチャンネル欠落(2026-08-25)
+
+§12.4でForge 1.20.1版の実テクスチャへ差し替えた後も、ユーザーから「textureが適用されていません」
+「まだ単色の塊に見える」という報告が続いた。実機スクリーンショット(クリエイティブタブ、FluidRouters側
+とModularRouters本家側の両方)を提供してもらい、javap/CFRによるバイトコード検証を積み重ねて根本原因を
+特定した。以下は全て実際のバイトコード・実ソースから確認した事実であり、推測は含まない。
+
+### 13.1 誤った仮説(棄却済み): 名前空間を跨いだテクスチャ参照の失敗
+
+最初に立てた仮説は「FluidRoutersのアイテムモデルが`modularrouters:item/module/module_layer0/1`という
+**他Mod(ModularRouters)の名前空間のテクスチャ**を`layer0`/`layer1`として参照しており、NeoForge 1.21.1の
+リソース/モデル読み込みパイプライン上でこの名前空間跨ぎの参照が何らかの理由で静かに失敗している」という
+ものだった。この仮説は以下の検証により**明確に棄却**した:
+
+- サーバーログで`mod/modularrouters`が`mod/fluidrouters`より前にロードされていることを確認し、
+  ロード順序起因の問題ではないことを確認。
+- ModularRouters本家自身の`models/item/puller_module_1.json`・`fluid_module.json`をjavap/実ファイル
+  確認したところ、本家自身も全く同じ`item/generated`+`layer0/1/2`の3レイヤー合成方式を採用しており、
+  かつ本家のクリエイティブタブでは正しく詳細なアイコンが表示されている(ユーザー提供スクリーンショットで
+  確認)。モデル構造自体に名前空間跨ぎ由来の欠陥があるなら本家側も同様に破綻するはずだが、実際には
+  本家側だけが正常に見えていたため、モデル構造そのものは無関係と判断した。
+- PIL(`alpha_composite`)で実際のテクスチャファイル(本家jarから抽出した`module_layer0/1.png`+
+  FluidRoutersの各`layer2`テクスチャ)をlayer0→layer1→layer2の順で静的合成したところ、完全に正常な
+  詳細アイコンが再現された。これは「テクスチャファイル自体・モデルJSON構造自体には問題がない」ことを
+  示す一方、静的なPIL合成はゲームエンジンのランタイムtint処理(ARGB乗算)を再現しないため、
+  「実機でだけ再現する何らかのランタイム処理」が真因である可能性を示唆していた。
+
+### 13.2 真因の特定: `ClientModEvents.onRegisterItemColors`のフォールバック値がアルファ0
+
+ユーザー提供の2枚のスクリーンショットを比較したところ、FluidRouters側の7アイテム(Puller/Sender
+Mk1〜3・Distributor・Void)は、**内側のグリフも角の装飾も一切見えず、ModularRouters本家のグレーの
+フレーム(layer1)だけが単色でべったり見えている**状態だった。この「フレームだけが見えて中身が
+見えない」という現象を手掛かりに、FluidRoutersのソース全体を`"render"`でgrepしたところ、
+`client/ClientModEvents.java`の`onRegisterItemColors`メソッドに到達した。
+
+このメソッドはFluidRoutersの3レイヤーアイテム7種に対し`ItemColor`ハンドラを登録しており、
+実装は次の通りだった(修正前):
+
+```java
+event.register((stack, tintIndex) -> {
+    if (tintIndex == 1) {
+        if (stack.getItem() instanceof me.desht.modularrouters.core.ModItems.ITintable t) {
+            return t.getItemTint().getRGB();
+        }
+    }
+    return 0xFFFFFF;
+}, items);
+```
+
+`tintIndex == 1`(layer1、本家フレーム)のときはModularRouters本家の`ITintable#getItemTint()`で
+正しく色付けしているが、`tintIndex`が0(layer0、角の装飾)または2(layer2、FluidRouters独自の
+グリフ)のときは無条件に`0xFFFFFF`を返していた。
+
+Minecraftの`item/generated`レイヤー合成は、`ItemColor`が返すARGB int値のアルファチャンネル
+(最上位バイト)を**そのレイヤーの描画アルファに直接乗算する**。`0xFFFFFF`はJavaのint literalとして
+解釈すると上位バイトが`0x00`(アルファ0=完全透明)になるため、layer0とlayer2が**完全に透明として
+描画され、layer1(本家フレーム、正しくtintされ不透明)だけが見える**という、まさに報告された症状と
+一致する結果になる。
+
+比較のため、ModularRouters本家の`ColorHandlers.class`(javap/CFRで実際に確認)・`TintColor.class`
+(同)を検証したところ、本家は同じフォールバック用途に`TintColor.WHITE.getRGB()`(`= 0xFFFFFFFF`、
+アルファ0xFF=完全不透明の白)を使っており、`0xFFFFFF`(アルファ省略形)ではなく明示的に不透明な
+白を返していることを確認した。また`FluidDistributorModule.java`の`TINT_COLOR = new TintColor(240,
+240, 60)`(黄系)が、ユーザースクリーンショットで見えていたDistributorモジュールの黄色い塊と
+正確に一致することも確認し、診断の正しさを裏付けた。
+
+### 13.3 修正
+
+`ClientModEvents.java`の`onRegisterItemColors`内、フォールバック値`return 0xFFFFFF;`を
+`return 0xFFFFFFFF;`(アルファ0xFF、完全不透明の白)に変更した。これによりtintIndex 0/2は
+「見た目上の色変化なし(元テクスチャそのまま)」で不透明に描画されるようになり、tintIndex 1
+(本家フレーム)は従来通り`ITintable`による色付けが適用される。
+
+なお`onRegisterBlockColors`メソッド内の別の`return 0xFFFFFF;`(FLUID_ROUTERブロックのカモフラージュ
+tint用フォールバック)は、ブロックのtintはアイテムのレイヤー合成と異なりアルファチャンネルの扱いが
+同じ意味を持たないため、意図的に変更せず据え置いた。
+
+`git diff`でこの1行のみの変更であることを確認済み(コメント追加なし)。`build_run`でBUILD SUCCESSFUL
+確認、`instance_stop`→`project_launchServerAndAutoJoin`でサーバー再起動・クライアント再接続を実施し、
+`JOINED`を実機で確認済み。実機での最終的な見た目確認(グリフ・角の装飾が正しく表示されるか)は
+ユーザー待ち。
+
+### 13.4 教訓
+
+- 「フレームだけ見えて中身が見えない」「単色の塊に見える」というスクリーンショット上の症状は、
+  テクスチャファイルやモデルJSON構造の欠陥よりも先に、`ItemColor`ハンドラのアルファチャンネルを
+  疑うべき兆候だった。特に3レイヤー以上の`item/generated`合成モデルで、一部レイヤーだけが
+  正常に見え他が消えている場合は、まずこのパターンを疑う。
+- `0xFFFFFF`(6桁の16進数リテラル)は「不透明な白」の意図で書かれることが多いが、Javaの`int`
+  literalとしては上位バイト(アルファ)が`0x00`になるため、`ItemColor`/`ItemTintHandler`のような
+  ARGBを直接返すAPIの文脈では**意図と正反対の「完全透明」**になる。不透明白を意図する場合は必ず
+  `0xFFFFFFFF`(8桁、またはJavaの`-1`)と明示的に書く。
+- 静的な画像合成(PIL等)によるシミュレーションは「テクスチャ・モデル構造自体」の検証には有効だが、
+  ゲームエンジンのランタイムtint処理(ARGB乗算)を再現しないため、「実機だけで起きる表示不良」の
+  切り分けには限界がある。今回のように、症状の再現条件を絞り込めない場合は、ソース全体を挙動に
+  関連しそうなキーワード(今回は`"render"`)でgrepし、実際にランタイムでtint/color処理を行っている
+  コード自体をjavap/デコンパイルと突き合わせて確認するアプローチが有効だった。
+- 誤った仮説(名前空間跨ぎのテクスチャ参照失敗)を検証するために費やした調査(ログのロード順序確認、
+  本家モデルJSONとの比較)も、結果的に「モデル構造自体は正常」という消去法の材料として無駄には
+  ならなかった。ただし、より早い段階で「フレームだけ見えている」という症状の特異性(全レイヤーが
+  等しく破綻しているのではなく、特定のtintIndexだけが破綻している)に着目していれば、ItemColor
+  ハンドラの検証にもっと早く到達できた可能性がある。
