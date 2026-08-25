@@ -20,7 +20,7 @@ Modrinth上でNeoForgeプラットフォームが提供されており、Minecra
 
 ### 1.3 ツールチェイン — 利用可能
 
-mc-moddevのtoolchainカタログに `NEOFORGE 1.21.1 / loaderVersion 21.1.169(推奨・最新)、requiredJavaVersion 21` が登録済み。現行Forge 1.20.1(Java 17)から Java 21 への引き上げが必要。
+mc-moddevのtoolchainカタログに `NEOFORGE 1.21.1 / loaderVersion 21.1.169(推奨・最新)、requiredJavaVersion 21` が登録済み。現行Forge 1.20.1(Java 17)から Java 21 への引き上げが必要。**2026-08-25追記: この時点の「推奨・最新」は後にactive配布と食い違っていることが判明し、21.1.248へ更新済み。詳細は§11。**
 
 ### 1.4 参照可能な先行事例
 
@@ -112,6 +112,9 @@ known-issue #31で確認済みの通り、NeoForgeでは`mezz.jei:jei-<mcVersion
 - [ ] JEIドラッグ&ドロップでのフィルター設定
 - [ ] Router GUI内その場設定ショートカット(MFLocatorMixin/ModuleSettingsMessageMixin — 後者は§8.4/§10の通り削除済み、MFLocatorMixinのみで解消)
 - [ ] クロスディメンション転送(Sender Mk3)
+- [x] アイテムアイコンのテクスチャ表示(2026-08-25、§12.1で修正・ビルド確認済み。実機での見た目最終確認はユーザー待ち)
+- [x] Iキー(ModularRouters本家のモジュール情報キー)での説明文表示(2026-08-25、§12.2でlang追加・ビルド確認済み。実機での表示最終確認はユーザー待ち)
+- [x] Mekanism併用時の起動・接続(2026-08-25、§12.3でJOINED確認済み)
 
 ## 7. 未解決の調査事項(次セッション以降に持ち越し)
 
@@ -362,7 +365,7 @@ vanilla/NeoForge本体側のAPIも、使用箇所ごとに実際にビルドし�
   `DeferredHolder<Item, TankUpgrade>`のように具象型を型引数に明示する必要がある
   (`DeferredRegister<Item>.register(String, Supplier<? extends I>)`の型推論を効かせるため)。
 
-### 10.4 最終状態
+### 10.4 最終状態(§10時点)
 
 - ビルド: `build_run`(targetId `fb716bbb-92ad-47a8-a57c-2d6ada319dea`)で **BUILD SUCCESSFUL**
   (compileJava/processResources/jar/assembleまで全て成功、警告のみ3件・エラー0件)。
@@ -497,7 +500,8 @@ MouseTweaks/GuideME/Titaniumも全て同期済みだったため、FMLのMod構�
 
 FluidRouters自体はAE2/Mekanism等への統合機能を一切持たない(ModularRoutersの正規アドオンとして
 液体転送機能のみを提供)ため、これらのcompanionModはFluidRoutersの実機デバッグに必須ではないと
-判断し、**(B)を採用した**。
+判断し、**(B)を採用した**。**ただし2026-08-25、ユーザーからMekanism再導入の要望があり、§12.3の通り
+方針を修正している。**
 
 **対処**: PrismLauncherインスタンスの`minecraft/mods/`から、AE2/Curios/FunctionalStorage/GuideME/
 Jade/JourneyMap/Mekanism/MouseTweaks/Titaniumの9jarを`_disabled_companion_mods/`サブフォルダへ
@@ -538,3 +542,132 @@ message: クライアントがサーバーへの接続に成功しました:
   `project_syncPrismInstanceMods`を再実行するとテンプレート経由でこれらのMod jarが
   mods/フォルダに復元される可能性がある。再度DEVRUNでの実機テストを行う際は、
   syncPrismInstanceMods実行後に`_disabled_companion_mods/`への再退避が必要になる場合がある。
+  **→ §12.3の通り、実際にこの想定通りの事象が発生し対処した。**
+
+## 12. テクスチャ修正・Iキー説明文実装・Mekanism再導入(2026-08-25)
+
+ユーザーから実機スクリーンショット(クリエイティブインベントリタブ)を添えて3件の指摘・要望があり、
+全て対応しビルド成功・実機起動確認(JOINED)まで完了した。以下、全て実ファイル・実jarのデコンパイル
+結果から確認した事実に基づく(推測実装なし)。
+
+### 12.1 アイテムテクスチャの表示不良
+
+**症状**: スクリーンショットで、Puller/Senderモジュール類のアイコンが「詳細を欠いた単色の円」のように
+見えていた。
+
+**調査**: `models/item/*.json`を確認したところ、登録済みアイテムID(`ModItems.java`)と1:1で対応する
+正規のモデルファイル群とは別に、アンダースコアの有無だけが異なる紛らわしい名前のオーファンな
+モデルファイル(`fluid_puller_module2.json`等、登録アイテムのIDと一致しないため実際には一切
+参照されていない)が混在していたが、これは表示不良の直接原因ではなかった(削除はしたが実害はない
+クリーンアップ)。
+
+実際の原因は、`fluid_puller_module_1/2.png`・`fluid_sender_module_1/2/3.png`の5枚のテクスチャ自体に
+あった。FluidRoutersのアイテムモデルはModularRouters本家と同じ3レイヤー合成方式
+(`layer0=modularrouters:item/module/module_layer0`(角の装飾)、
+`layer1=modularrouters:item/module/module_layer1`(本家の灰色フレーム)、
+`layer2=fluidrouters:item/<アイコン>`(独自グリフ))を採用しているが、この5枚のlayer2テクスチャは
+**本家の灰色フレームとは異なる青色の枠を独自に描き込んだ状態**で作られていた。3レイヤーを実際に
+合成してみると(Python/PILで本家jarから抽出したmodule_layer0/1と実際に合成し画像として確認)、
+本家の灰色フレームの上に色の違う青枠が二重に重なり、内側の小さな矢印状グリフがほとんど視認できない
+「にじんだ色の塊」に見えることを画像として確認した。一方、同じ3レイヤー方式を使う
+`fluid_void_module.png`・`fluid_distributor_module(_pull).png`は透過背景のみでグリフを描いており、
+合成しても本家フレームと綺麗に重なることも確認した(=本来あるべき正しい作り方)。
+
+**対処**: 問題の5枚(`fluid_puller_module_1/2.png`、`fluid_sender_module_1/2/3.png`)を、
+`fluid_void_module.png`等と同じ「透過背景+グリフのみ」の方式で新規に描き直した。デザインは
+水滴(液体)モチーフ+方向を示す漏斗形の矢印(Pullerは上から下に窄まる矢印で液体へ「吸い込む」向き、
+Senderは逆に下に向けて広がる矢印で液体から「送り出す」向き)、Tierは左下の小さな点の数
+(1〜3個)で区別。実際に本家frame(module_layer0/1)と合成した画像で透過・視認性を確認済み。
+あわせて、実害のなかったオーファンモデルファイル3件(`fluid_puller_module2.json`、
+`fluid_sender_module2.json`、`fluid_sender_module3.json`、いずれもアンダースコア無し版)を削除した。
+
+`build_run`でBUILD SUCCESSFUL確認済み。実機での最終的な見た目確認はユーザー待ち。
+
+### 12.2 「I」キー説明文(ModularRouters本家の機能)の実装
+
+**調査**: ModularRouters本家jarをjavap/CFRで解析し、実装の全容を確認した。「Iキーで見れる説明」は
+専用の画面や特別な仕組みではなく、**アイテムのツールチップ(ホバー説明文)の一部**として実装されている:
+
+- `me.desht.modularrouters.item.MRBaseItem.appendHoverText`が全モジュール/アップグレード/オーグメント
+  アイテムの共通基底として存在し、`ModularRoutersClient.keybindModuleInfo`というKeyMapping
+  (デフォルトキー: bipush 73 = ASCIIコード73 = 'I'、バイトコードで実際に確認済み)を
+  ホールド中かどうかで表示内容を切り替える:
+  - **Iキーを押している間**: `addUsageInformation`(そのアイテムの使い方の一般説明、
+    lang key `<namespace>.itemText.usage.item.<path>`から取得)を表示
+  - **Shiftキーを押している間(Iキーは押していない)**: `addExtraInformation`(サブクラスごとの
+    個別実装、現在の設定値等)+「Iキーで使い方説明」のヒント行
+  - **どちらも押していない**: 「Shift+Iキーでもっと詳しく」のヒント行のみ
+- FluidRoutersの各アイテムクラス(`FluidPullerModule`等)は、ModularRouters本家の実クラス
+  (`FluidModule1`/`FluidModule2`/`SenderModule2`/`VoidModule`/`UpgradeItem`/`AugmentItem`、
+  いずれも継承チェーンの末端は`MRBaseItem`)を直接継承しているため、上記の仕組み自体は
+  **コード変更ゼロで既に完全に動作している**ことをクラス階層のjavapで確認済み(全継承チェーンを
+  実際に検証: `AugmentItem`/`UpgradeItem`は`MRBaseItem`を直接継承、`ModuleItem`(`FluidModule1`等の
+  親)も`MRBaseItem`を直接継承)。
+
+**本当の原因**: 「Iキー説明」用のlang key(`fluidrouters.itemText.usage.item.<path>`、
+`ResourceLocation.getNamespace()+".itemText.usage.item."+getPath()`という本家のキー生成ロジックを
+実測して特定)が、FluidRoutersのlangファイルに一件も存在していなかった。このため、Iキーを押しても
+未翻訳の生キー文字列がそのまま表示される(実質「説明が実装されていない」ように見える)状態だった。
+なお`tooltip.fluidrouters.*`という既存のlang keyは、ソースコード全文検索の結果どこからも参照
+されていない**オーファンな未使用キー**であることも判明した(実装時の下書きが本来のShiftツールチップ
+[`addExtraInformation`]に接続されないまま残っていたと見られる)。
+
+**対処**: `en_us.json`/`ja_jp.json`双方に、Puller/Sender(Mk1〜3)/Distributor/Void/TankUpgrade/
+BalancerAugmentの各アイテムについて`fluidrouters.itemText.usage.item.<path>`キーを追加した。
+内容は本家のFluidModule系アイコン説明文と同じ簡潔な機能説明調とし、既存の(未使用だった)
+`tooltip.fluidrouters.*`で既に検証済みだった正確な仕様情報(内蔵タンク容量1000mB/最大56個、
+Distributorの最大8ターゲット、Sender Mk3のディメンション無制限、等)を転記して不整合を避けた。
+
+`build_run`でBUILD SUCCESSFUL確認済み。実機での最終的な表示確認はユーザー待ち。
+
+### 12.3 Mekanism再導入
+
+**背景**: §11.5でMekanismを含む9個の同梱Modを「DEVRUNサーバー(FluidRouters+JEI+ModularRoutersのみ)
+とクライアントのMod構成を一致させる」ためにクライアント側で無効化していた。ユーザーから
+Mekanismの再導入を求められたため、無効化とは逆に「サーバー側にもMekanismを追加してMod構成を
+一致させる」方針を採用した(AE2等の他8個については、FluidRoutersが統合機能を持たないため
+今回は対象外とし、無効化を維持)。
+
+**対処**:
+1. `dependency_searchModVersions`(Modrinth、mcVersion=1.21.1)でMekanismの実在バージョンを確認し、
+   クライアントに既に導入されていた`10.7.19.85`がそのままMinecraft 1.21.1向けに存在することを確認。
+2. `gradle.properties`に`mekanism_version=10.7.19.85`を追加、`build.gradle`の`dependencies`ブロックに
+   `runtimeOnly "maven.modrinth:mekanism:${mekanism_version}"`を追加(FluidRouters側にMekanism APIへの
+   コンパイル時依存は無いため`runtimeOnly`のみで足りる)。
+3. `build_run`でBUILD SUCCESSFUL確認(ただし`runtimeOnly`はcompileJava/jarタスクの入力に影響しないため、
+   この時点では実際に依存解決されたかまでは検証できていない点に注意。後述の通り実際のサーバー起動で
+   初めて検証された)。
+
+**新たに発覚した問題(§11.7で事前に警告していた事象が実際に発生)**: `project_launchServerAndAutoJoin`は
+サーバーが既に稼働中の場合、既存プロセスをそのまま使い回す(Gradleビルド成果物の再反映は行われない)
+一方で、クライアント側は起動前に`project_syncPrismInstanceMods`相当の同期処理を自動的に行うらしく、
+これによって§11.5で`_disabled_companion_mods/`へ退避していた9個のcompanionMod(Mekanism含む)が
+Projectテンプレート経由で**全て**クライアントのアクティブな`mods/`フォルダへ復元されてしまった
+(`Get-ChildItem`で実機確認)。結果、クライアントは9個の同梱Modを持つ一方、サーバー(まだ古いプロセスの
+まま)はMekanism抜きの4Mod構成のままとなり、`Channel [mekanism:batch_security] failed to connect`
+という新たなMod構成不一致で`CLIENT_JOIN_TIMEOUT`になった。
+
+**最終対処**:
+1. Mekanism以外の8個(AE2/Curios/FunctionalStorage/GuideME/Jade/JourneyMap/MouseTweaks/Titanium)を
+   クライアントの`mods/`から再度削除(`_disabled_companion_mods/`に同名ファイルが既にあるため実質的に
+   重複削除、Mekanismのみアクティブな状態に整理)。
+2. `instance_stop`で稼働中の古いDEVRUNサーバープロセスを明示的に停止(`project_launchServerAndAutoJoin`
+   はサーバーが稼働中だと既存プロセスを再利用し、新しいGradle依存を反映しないため)。
+3. `project_launchServerAndAutoJoin`(DEVRUN)を再実行し、新規に起動したサーバーのMod Listに
+   `Mekanism 10.7.19 (mekanism)`が実際に含まれていることをログで確認、クライアントのMod Listとも
+   一致することを確認。
+4. 結果: `status: JOINED`(2026-08-25 13:23実機時刻、advancements読み込みログで到達確認)。
+
+**教訓(§11.7の予言の裏付けと追加の教訓)**:
+- §11.7で予告した「companionMod退避後にsyncPrismInstanceModsを再実行すると復元される」という
+  リスクは、`project_launchServerAndAutoJoin`呼び出し自体の内部処理としても発生することが実証された。
+  同様の再無効化が必要になる操作は、このツール呼び出し一回でも起こりうると想定すること。
+- `project_launchServerAndAutoJoin`は既存の稼働中サーバーインスタンスを自動的には再起動しない
+  (`onAlreadyRunningClient`パラメータはクライアント側の挙動のみを制御し、サーバー側の
+  「既存プロセスの扱い」を明示的に制御するオプションは無い)。Gradle依存やコードを変更した後に
+  再検証する場合は、`instance_checkStatus`で稼働状況を確認し、稼働中であれば`instance_stop`
+  (だめなら`instance_kill`)で明示的に停止してから`project_launchServerAndAutoJoin`を呼ぶこと。
+- `runtimeOnly`依存の追加は`compileJava`/`jar`/`assemble`タスクの入力(UP-TO-DATE判定)に影響しない
+  ため、`build_run`(`gradle build`相当)がBUILD SUCCESSFULになったことは「依存が実際に解決できる」
+  ことの証明にはならない。ランタイム依存を実際に検証するには、サーバー/クライアントの実起動
+  (`project_launchServerAndAutoJoin`)まで行う必要がある。
