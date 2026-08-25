@@ -807,3 +807,102 @@ tint用フォールバック)は、ブロックのtintはアイテムのレイ�
   ならなかった。ただし、より早い段階で「フレームだけ見えている」という症状の特異性(全レイヤーが
   等しく破綻しているのではなく、特定のtintIndexだけが破綻している)に着目していれば、ItemColor
   ハンドラの検証にもっと早く到達できた可能性がある。
+
+## 14. Jade再導入・吸引/送出モジュールの流体転送不具合の根本原因判明と修正(2026-08-25)
+
+ユーザーから「Jadeを入れてください」「吸引moduleが機能していません」という2件の要望・報告があり、
+両方に対応した。後者は§13のテクスチャ問題とは全く別系統の、Puller/Sender全モジュール(Mk1〜3)に
+共通する重大な機能バグだった。以下は全て実際のバイトコード(javap)・実ソースから確認した事実であり、
+推測は含まない。
+
+### 14.1 Jade再導入
+
+§12.3のMekanism再導入と同じ方針で対応した。`dependency_searchMods`(Modrinth、mcVersion=1.21.1、
+loader=neoforge)でJadeのスラッグ`jade`を確認し、`dependency_searchModVersions`でクライアントに
+既に導入されていた`Jade-1.21.1-NeoForge-15.10.5.jar`と同じバージョン系列を確認した。
+`gradle.properties`に`jade_version`、`build.gradle`の`dependencies`ブロックに
+`runtimeOnly "maven.modrinth:jade:${jade_version}"`を追加(FluidRouters側にJade APIへの
+コンパイル時依存は無いため`runtimeOnly`のみ)。
+
+**新たな教訓**: 初回は`jade_version=15.10.5`(Modrinthのバージョン番号表記そのまま)で設定したが、
+DEVRUNサーバーの実起動時(`:runServer`タスクの依存解決)で
+`Could not find maven.modrinth:jade:15.10.5.`により`SERVER_LAUNCH_FAILED`になった。
+`dependency_searchModVersions`の結果を再確認したところ、Jadeの実際のバージョン文字列は
+`15.10.5+neoforge`(ローダー名がバージョン文字列自体に含まれる、Modrinthの`maven.modrinth`座標は
+公開されているバージョン文字列と完全一致が必要)だった。Mekanism(`10.7.19.85`、ローダー名無しで
+成功した実績)と異なり、Mod配布者ごとにバージョン文字列へローダー名を含めるかどうかの慣習が
+異なるため、`maven.modrinth`依存を追加する際は`dependency_searchModVersions`が返す`versionLabel`
+文字列を(たとえ一見冗長に見えても)そのまま`_version`プロパティに使うべきで、見た目で
+「ローダー名部分は除去してよい」と判断してはならない。`jade_version=15.10.5+neoforge`に修正して
+再ビルド・再起動し、`JOINED`を確認した。
+
+### 14.2 吸引/送出モジュールが同一ディメンション内で機能しない不具合(重大、根本原因判明)
+
+**症状**: ユーザー報告「吸引moduleが機能していません」。サーバー・クライアントいずれのログにも
+例外・エラーは一切出力されておらず、静かに何も転送されない(モジュールが正常に稼働しているように
+見えて実際には液体が一切動かない)という症状だった。
+
+**調査**: `FluidPullerModule`/`FluidPullerModule2`が使う`CompiledFluidTransferModule1`/
+`CompiledFluidTransferModule2`の`execute()`は、いずれも
+`FluidTransferUpgradeLogic.executeFluidTransfer(router, target, this, getFluidDirection(),
+() -> super.execute(router))`という共通ヘルパーに処理を委譲する設計だった。この
+`executeFluidTransfer`の実装(同一ディメンション内転送の分岐)を確認したところ、
+`FluidUtil.getFluidHandler(routerLevel, pos, side)`で対象ブロックの容量が存在することだけを
+確認した後、実際の転送処理は`superExecute.getAsBoolean()`(=ModularRouters本家の
+`CompiledFluidModule.execute(router)`)にそのまま委譲していた。
+
+ModularRouters本家の`CompiledFluidModule.execute()`をjavapで実際に確認したところ、この実装は
+`router.getFluidHandler()`(`ModularRouterBlockEntity`の`public IFluidHandlerItem getFluidHandler()`、
+実体は`bufferHandler.getFluidHandler()`)という**アイテムベースのバッファスロット**
+(ルーター内蔵インベントリの特定スロットに置かれたバケツ等のアイテムを液体コンテナとして扱う、
+本家自身のFluidModuleが前提とする設計)を相手にfluid transferを行う実装であることが判明した。
+`FluidRouterBlockEntity`(本Mod独自のブロックエンティティ)は、`getTank()`という独自メソッドで
+ブロック自体が保持する`FluidTank`を公開しているが、**`ModularRouterBlockEntity.getFluidHandler()`
+自体はオーバーライドしておらず**、本家のバッファスロット実装のままだった。つまり同一ディメンション内
+転送では、`FluidPullerModule`が実際に読み書きしようとしていたのは本Modのタンクではなく、常に空の
+(GUI上にも存在しない)本家バッファスロットであり、`getFluidHandler()`が空スタック相当のハンドラを
+返すため、転送量が常に0になり、例外も出ずに黙って失敗し続けていた。
+
+一方、クロスディメンション転送(§8.4以降で個別実装していた経路)は、この問題を最初から回避していた:
+`fluidRouter.getTank()`を直接取得し、reflectionで本家の`private boolean doTransfer(...)`メソッドを
+直接呼び出す実装になっており、本家の`execute()`(＝バッファスロット依存)を一切経由していなかった
+ため、こちらは当初から正しく動作していたと考えられる。
+
+**修正**: `FluidTransferUpgradeLogic.executeFluidTransfer`を、同一ディメンション・異ディメンションを
+問わず常にクロスディメンション経路と同じロジック(`fluidRouter.getTank()`を自己側ハンドラとして
+reflection経由の`doTransfer`を直接呼び出す)に統一した。これにより`superExecute`
+(本家`execute()`への委譲)のBooleanSupplier引数自体が不要になったため、
+`FluidTransferUpgradeLogic.executeFluidTransfer`のシグネチャから削除し、
+`CompiledFluidTransferModule1`/`CompiledFluidTransferModule2`の呼び出し側2箇所も
+`() -> super.execute(router)`引数を削除する形で追随させた。`git diff --stat`で
+3ファイル・15行追加26行削除の小さな差分であることを確認済み(コメント追加なし)。
+
+この`executeFluidTransfer`はPuller Mk1/Mk2(`TO_ROUTER`方向)・Sender Mk1/Mk2/Mk3
+(`FROM_ROUTER`方向、Sender Mk3は`CompiledFluidDistributorModule`経由で別実装のため対象外)の
+全てが共有する経路であるため、今回の修正はPullerだけでなくSender系にも同時に適用される。
+
+`build_run`でBUILD SUCCESSFUL確認、`instance_stop`→`project_launchServerAndAutoJoin`で
+サーバー再起動・クライアント再接続を実施し、`JOINED`を実機で確認済み。実機での最終的な動作確認
+(タンクへの液体の吸引・送出が実際に発生するか)はユーザー待ち。
+
+### 14.3 OP権限の付与
+
+ユーザーから「OPがありません」という報告があり、`instance_getOperators`で確認したところOPリストが
+空だった。サーバーログから直近の接続プレイヤー名`yuhhamu8686`を特定し、`instance_addOperator`で
+レベル4のOPを付与した(`instance_addOperator`の引数名は`username`であり、`playerName`ではない
+ことに注意)。
+
+### 14.4 教訓
+
+- 「例外もエラーも出ないのに機能しない」という症状は、今回のようにModularRouters本家の
+  設計前提(アイテムベースのバッファスロット)と、本Modが実際に持つ設計(ブロック内蔵タンク)が
+  暗黙に食い違っているケースを疑うべき兆候だった。本家クラスを継承・委譲する形で機能を実装する際は、
+  委譲先メソッドが「どのデータソースを操作するか」まで実際にjavap/デコンパイルで確認しないと、
+  コンパイルは通り実行時エラーも出ないまま機能だけが欠落する不具合を生みやすい。
+- 同じロジックを「クロスディメンションのときだけ自前実装、同一ディメンションのときは本家に委譲」
+  という非対称な設計にしたことが今回の不具合の温床だった。本家APIの挙動を完全に把握していない
+  段階では、片方の経路だけを自前実装で確実な形にし、もう片方を「動くはず」で本家委譲にする
+  近道は避け、両経路を同じ検証済みロジックに統一しておく方が安全だった。
+- `maven.modrinth`のGradle依存追加時は、`dependency_searchModVersions`が返す`versionLabel`を
+  そのまま(ローダー名サフィックスの有無を含めて)使うこと。Mod配布者によって表記慣習が異なるため、
+  一見冗長に見える文字列でも削ってはならない。

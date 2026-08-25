@@ -31,7 +31,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Optional;
 import java.util.function.BiFunction;
-import java.util.function.BooleanSupplier;
 
 public final class FluidTransferUpgradeLogic {
 
@@ -113,8 +112,7 @@ public final class FluidTransferUpgradeLogic {
     }
 
     public static boolean executeFluidTransfer(ModularRouterBlockEntity router, ModuleTarget target,
-                                                CompiledModule compiledModule, TransferDirection direction,
-                                                BooleanSupplier superExecute) {
+                                                CompiledModule compiledModule, TransferDirection direction) {
         if (target == null) {
             return false;
         }
@@ -126,32 +124,19 @@ public final class FluidTransferUpgradeLogic {
         if (side == null) {
             return false;
         }
+        if (!(router instanceof FluidRouterBlockEntity fluidRouter)) {
+            return false;
+        }
         BlockPos pos = target.gPos.pos();
 
-        if (target.gPos.dimension().equals(routerLevel.dimension())) {
-
-            Optional<IFluidHandler> cap = FluidUtil.getFluidHandler(routerLevel, pos, side);
-            if (cap.isEmpty()) {
-                return false;
-            }
-            FluidStack beforeFluid = peekTankFluid(router);
-            boolean didWork = superExecute.getAsBoolean();
-            if (didWork) {
-                FluidStack representative = direction == TransferDirection.FROM_ROUTER ? beforeFluid : peekTankFluid(router);
-                addFluidBeam(router, pos, representative, direction);
-            }
-            return didWork;
-        }
-
-        ServerLevel targetLevel = MiscUtil.getWorldForGlobalPos(target.gPos);
+        Level targetLevel = target.gPos.dimension().equals(routerLevel.dimension())
+                ? routerLevel
+                : MiscUtil.getWorldForGlobalPos(target.gPos);
         if (targetLevel == null) {
             return false;
         }
         Optional<IFluidHandler> targetCap = FluidUtil.getFluidHandler(targetLevel, pos, side);
         if (targetCap.isEmpty()) {
-            return false;
-        }
-        if (!(router instanceof FluidRouterBlockEntity fluidRouter)) {
             return false;
         }
         IFluidHandler selfHandler = fluidRouter.getTank();

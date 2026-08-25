@@ -22,7 +22,6 @@ public class CompiledFluidTransferModule2 extends CompiledFluidModule {
     @Override
     public boolean execute(ModularRouterBlockEntity router) {
         ModuleTarget target = getEffectiveTarget(router);
-        return FluidTransferUpgradeLogic.executeFluidTransfer(router, target, this, getFluidDirection(),
-                () -> super.execute(router));
+        return FluidTransferUpgradeLogic.executeFluidTransfer(router, target, this, getFluidDirection());
     }
 }
