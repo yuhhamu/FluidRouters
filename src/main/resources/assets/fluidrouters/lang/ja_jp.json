@@ -20,5 +20,15 @@
   "tooltip.fluidrouters.fluid_distributor_module": "ModularRoutersの実際のSenderModule2クラスを継承したモジュール。スニーク+右クリックで最大8個の遠隔ターゲットを指定し、戦略(ラウンドロビン/ランダム/最も近い順/最も遠い順)を選んで、それら全てへ液体を送出または引き込むことができる。",
   "tooltip.fluidrouters.tank_upgrade": "本家ModularRoutersには存在しない、本MOD独自のアップグレードアイテム。Speed/Stackなどと同じアップグレードスロットを使用する。1個につきこのルーターの内蔵タンク容量が1000mB増加し、最大56個まで挿入可能。取り外すと容量が減り、新しい上限を超えた分の液体は失われる。転送レートのみに影響する本家の実Fluid Transfer Upgradeとは別物なので注意。",
   "tooltip.fluidrouters.balancer_augment": "Fluid Distributorモジュール専用で、戦略がラウンドロビンの場合のみ効果を発揮する。毎tick1個のターゲットへまとめて送るのではなく、接続された全ターゲットへ液体を分散(または排出)し、時間の経過とともに各ターゲットの充填率が均等に近づいていく。",
-  "tooltip.fluidrouters.fluid_void_module": "ModularRoutersの実際のVoid Moduleを継承したモジュール。バッファ内のアイテムを消去する代わりに、このルーターの内蔵タンクから直接液体を排出・消去するよう挙動を変更している。フィルター(スマートフィルター含む)とRegulator Augmentの設定を尊重する。"
+  "tooltip.fluidrouters.fluid_void_module": "ModularRoutersの実際のVoid Moduleを継承したモジュール。バッファ内のアイテムを消去する代わりに、このルーターの内蔵タンクから直接液体を排出・消去するよう挙動を変更している。フィルター(スマートフィルター含む)とRegulator Augmentの設定を尊重する。",
+
+  "fluidrouters.itemText.usage.item.fluid_puller_module": "モジュールに設定された方向にある隣接ブロックから、ルーターの内蔵タンクへ液体を汲み上げる。",
+  "fluidrouters.itemText.usage.item.fluid_sender_module": "ルーターの内蔵タンクから、モジュールに設定された方向にある隣接ブロックへ液体を送り出す。",
+  "fluidrouters.itemText.usage.item.fluid_puller_module_2": "近くの任意のブロックから、ルーターの内蔵タンクへ液体を汲み上げる。\nスニーク+右クリックでブロックを指定すると、範囲内の遠隔ターゲットを設定できる。",
+  "fluidrouters.itemText.usage.item.fluid_sender_module_2": "ルーターの内蔵タンクから、近くの任意のブロックへ液体を送り出す。\nスニーク+右クリックでブロックを指定すると、範囲内の遠隔ターゲットを設定できる。",
+  "fluidrouters.itemText.usage.item.fluid_sender_module_3": "ルーターの内蔵タンクから、任意のディメンションの遠隔ターゲットへ範囲制限なしで液体を送り出す(対象チャンクがロードされている必要はある)。",
+  "fluidrouters.itemText.usage.item.fluid_distributor_module": "ルーターの内蔵タンクと最大8個の遠隔ターゲットの間で液体を分配する。戦略はラウンドロビン/ランダム/最も近い順/最も遠い順から選択できる。",
+  "fluidrouters.itemText.usage.item.fluid_void_module": "§c§o注意§r\nルーターの内蔵タンクから直接液体を排出し、完全に消去する。",
+  "fluidrouters.itemText.usage.item.tank_upgrade": "このルーターの内蔵タンク容量を1個につき1000mB増加させる(最大56個まで)。\n取り外すと容量が減り、新しい上限を超えた分の液体は失われる。",
+  "fluidrouters.itemText.usage.item.balancer_augment": "液体分配モジュール専用。戦略がラウンドロビンの場合のみ、接続された全ターゲットへ液体を分散(または排出)し、各ターゲットの充填率を時間とともに均等へ近づける。"
 }

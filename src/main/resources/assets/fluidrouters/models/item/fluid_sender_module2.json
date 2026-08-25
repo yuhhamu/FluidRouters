@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "fluidrouters:item/fluid_sender_module2"
-  }
-}

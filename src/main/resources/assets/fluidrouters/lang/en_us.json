@@ -20,5 +20,15 @@
   "tooltip.fluidrouters.fluid_distributor_module": "A genuine subclass of ModularRouters' real SenderModule2 class. Sneak+right-click up to 8 remote targets and pick a strategy (Round Robin/Random/Nearest First/Furthest First) to push or pull fluid across all of them.",
   "tooltip.fluidrouters.tank_upgrade": "A brand-new upgrade item with no real ModularRouters counterpart. Shares the same upgrade slots as Speed/Stack/etc. Each one increases this router's internal tank capacity by 1000mB, up to a maximum of 56. Removing one shrinks capacity and discards any fluid above the new limit. Not to be confused with the real mod's own Fluid Transfer Upgrade item, which only affects transfer rate.",
   "tooltip.fluidrouters.balancer_augment": "Fluid Distributor Module only, and only while its strategy is set to Round Robin. Instead of sending one full batch to one target per tick, spreads (or drains) fluid across all connected targets so their fill percentages converge toward equal over time.",
-  "tooltip.fluidrouters.fluid_void_module": "A genuine subclass of ModularRouters' real Void Module, retargeted to drain and discard fluid directly from this router's internal tank instead of destroying items from the buffer. Respects the filter (including smart filters) and the Regulator Augment."
+  "tooltip.fluidrouters.fluid_void_module": "A genuine subclass of ModularRouters' real Void Module, retargeted to drain and discard fluid directly from this router's internal tank instead of destroying items from the buffer. Respects the filter (including smart filters) and the Regulator Augment.",
+
+  "fluidrouters.itemText.usage.item.fluid_puller_module": "Pulls fluid from an adjacent block in the module's configured direction into the router's internal tank.",
+  "fluidrouters.itemText.usage.item.fluid_sender_module": "Pushes fluid from the router's internal tank to an adjacent block in the module's configured direction.",
+  "fluidrouters.itemText.usage.item.fluid_puller_module_2": "Pulls fluid from any nearby block into the router's internal tank.\nSneak + Right-click a block to set a remote target within range.",
+  "fluidrouters.itemText.usage.item.fluid_sender_module_2": "Pushes fluid from the router's internal tank to any nearby block.\nSneak + Right-click a block to set a remote target within range.",
+  "fluidrouters.itemText.usage.item.fluid_sender_module_3": "Pushes fluid from the router's internal tank to a remote target in any dimension, with no range limit (target chunk must still be loaded).",
+  "fluidrouters.itemText.usage.item.fluid_distributor_module": "Distributes fluid between the router's internal tank and up to 8 remote targets, with a choice of Round Robin, Random, Nearest First or Furthest First.",
+  "fluidrouters.itemText.usage.item.fluid_void_module": "§c§oCAUTION§r\nPermanently drains and discards fluid directly from the router's internal tank.",
+  "fluidrouters.itemText.usage.item.tank_upgrade": "Increases this router's internal tank capacity by 1000mB, up to a maximum of 56.\nRemoving one shrinks capacity and discards any fluid above the new limit.",
+  "fluidrouters.itemText.usage.item.balancer_augment": "Fluid Distributor Module only, with strategy set to Round Robin: spreads or drains fluid across all connected targets so their fill levels converge toward equal over time."
 }
