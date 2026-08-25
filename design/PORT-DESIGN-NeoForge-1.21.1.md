@@ -906,3 +906,80 @@ reflection経由の`doTransfer`を直接呼び出す)に統一した。これに
 - `maven.modrinth`のGradle依存追加時は、`dependency_searchModVersions`が返す`versionLabel`を
   そのまま(ローダー名サフィックスの有無を含めて)使うこと。Mod配布者によって表記慣習が異なるため、
   一見冗長に見える文字列でも削ってはならない。
+
+## 15. OP権限問題の真因判明と解決・GUIバッファ表示問題の調査状況(2026-08-25)
+
+### 15.1 OP権限が実際には効いていなかった真因
+
+§14.3で`instance_addOperator`によりOPを付与したはずだったが、ユーザーから繰り返し
+「OPがありません」という報告があった。`run/server/ops.json`を生ファイルとして直接確認したところ、
+`instance_addOperator`が書き込んだ内容は`{"uuid":"f2ad017ea9624864944a36951e52a3fc","name":"yuhhamu8686"}`
+のみで、`level`・`bypassesPlayerLimit`フィールドが完全に欠落していた。vanillaの`ServerOpListEntry`は
+`level`未指定時0(無権限)として扱うため、ファイル上は「OP登録されているように見えて」実際には
+無権限のプレイヤーとして扱われていたことが真因だった(`instance_getOperators` APIは同じファイルに
+対して`level:4`等のデフォルト補完済みの値を返すため、API出力だけを見ると正しく付与されたように
+誤認してしまう罠があった)。またUUIDもハイフン無し形式で書き込まれており、vanilla標準のハイフン
+区切り形式と異なっていた。
+
+この問題はmc-moddev開発チーム側のknown-issue(issueNumber=49)として既に2026-08-21に
+BuildingGadgetsAE2Requestプロジェクトで一度確認・記録されていたが未解決(OPEN)のままだった。
+2026-08-25、FluidRoutersで再度遭遇したことを機に、known-issueへ追記の上RESOLVEDへ更新した。
+
+**確実な回避策(vanilla `/op` コマンドをRCON経由で実行):**
+
+1. `instance_updateServerProperties`で`enable-rcon=true`・`rcon.password=<任意のパスワード>`を設定。
+2. `instance_stop`→`project_launchServerAndAutoJoin`でサーバーを再起動(RCON設定の反映に必要)。
+3. サーバーログに`RCON running on 0.0.0.0:25575`が出た後、windows-cli(PowerShell)から
+   `System.Net.Sockets.TcpClient`でSource RCONプロトコル(パケット構造: 長さInt32LE+
+   リクエストIDInt32LE+タイプInt32LE+ペイロード+null終端2バイト、認証type=3、コマンド実行type=2)を
+   素朴に実装したインラインスクリプトを実行し、`op <username>`コマンドを送信する。
+4. mc-moddevのDocker実行環境ではrcon.port(既定25575)がホスト側にも自動でポートマッピングされて
+   おり(`docker ps`で確認可能、例: `127.0.0.1:40011->25575/tcp`)、追加のトンネル設定は不要だった。
+5. サーバーログに`[Rcon: Made <username> a server operator]`が出力され、`ops.json`が
+   `level`・`bypassesPlayerLimit`を含む完全なスキーマで正しく書き換わることを確認した
+   (vanilla本来の`/op`コマンド実装経由のため、`instance_addOperator`のバグを一度に回避できる)。
+
+この方法でOP権限の実機付与が確認できた。詳細はmc-moddev known-issue #49を参照。
+
+### 15.2 GUIの「バッファ」タンクゲージが液体を表示しない問題(調査中・未解決)
+
+ユーザーから「Jadeでは液体が入っていると表示されているが、GUIのバッファ欄(タンクゲージ)には
+反映されていない」との報告が複数回(再現性あり)。さらに「サーバー再起動を行うと、再起動以前に
+設置されていたルーターのみ液体が表示される」という重要な追加情報を得た。
+
+**静的コードレビューで確認した範囲(バグは発見できず):**
+
+- `FluidRouterScreen.renderTankGauge()`は`menu.getRouter().getTank().getFluid()`を毎フレーム
+  直接参照しており、メニュー側のキャッシュ等はない。
+- `FluidRouterMenu`はサーバー・クライアント双方とも`level.getBlockEntity(pos)`による都度解決で、
+  専用のバッファ用アイテムスロットは存在しない(意図通り、タンクゲージ表示のみ)。
+- `FluidRouterBlockEntity`の`tank`フィールド(匿名`FluidTank`サブクラス)は`onContentsChanged()`を
+  正しくオーバーライドしており、`setChanged()`・`level.sendBlockUpdated(...)`・カスタム同期パケット
+  `FluidRouterTankSyncMessage`(`PacketDistributor.sendToPlayersTrackingChunk`経由)の送信を行っている。
+- `getUpdateTag`/`handleUpdateTag`・`saveAdditional`/`loadAdditional`もタンクNBTを正しく含めている。
+- `FluidRouterTankSyncMessage`は`PacketHandler`に`playBidirectional`で正しく登録されており、
+  `handle()`は`level.getBlockEntity(payload.pos())`の都度解決から`readFromNBT`している。
+- サーバーログ(DEVRUNインスタンス)を実際の吸引テスト区間について確認したが、例外・警告は
+  一切記録されていなかった(何らかの例外が握りつぶされて症状が起きている可能性は低い)。
+
+**ユーザー報告から導かれる仮説(未検証):**
+
+「再起動前に設置されていたルーターだけ再起動後に表示が直る」という事実は、チャンクの
+初回読み込み時に働く`getUpdateTag`/`handleUpdateTag`経由の完全同期は正しく機能している一方、
+プレイ中の`onContentsChanged()`起点のライブな差分同期(カスタムパケット、または
+`sendBlockUpdated`が誘発する標準BlockEntityDataパケット)がプレイ中には実際にクライアントへ
+届いていない(または反映されていない)ことを強く示唆する。ただし送信側・受信側とも静的レビューでは
+実装上の欠陥を特定できていない。次の一手としては、jdb-mcp等によるクライアント側ライブデバッグで
+`onContentsChanged()`および`FluidRouterTankSyncMessage.handle()`に実際にヒットするか(呼び出し
+回数・タイミング)を直接観測することが必要(`minecraft-mod-debug`スキル §2 参照)。ユーザーには
+「再起動後、新規に設置したルーターでも同じ症状が再現するか」の追加確認を依頼中。
+
+**次のアクション(未着手):**
+
+1. jdb-mcpをサーバーまたはクライアントにアタッチし、`onContentsChanged()`・
+   `FluidRouterTankSyncMessage.handle()`双方にメソッドブレークポイントを張り、実際の呼び出しの
+   有無・タイミングを観測する。
+2. 上記で呼び出しが確認できた場合、パケットの中身(`tankNbt`)が正しいかを`debug_get_var`等で確認する。
+3. 呼び出し自体が起きていない場合、`onContentsChanged()`を誘発する`fill()`/`drain()`呼び出しが
+   本当に`fluidRouter.getTank()`(同一インスタンス)に対して行われているかを再確認する
+   (§14.2のリフレクション経由の`doTransfer`呼び出し周辺)。
