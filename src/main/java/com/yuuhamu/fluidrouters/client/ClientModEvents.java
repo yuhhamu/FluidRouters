@@ -11,54 +11,52 @@ import com.yuuhamu.fluidrouters.registry.ModBlocks;
 import com.yuuhamu.fluidrouters.registry.ModItems;
 import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import me.desht.modularrouters.client.render.blockentity.ModularRouterBER;
-import net.minecraft.client.gui.screens.MenuScreens;
+import me.desht.modularrouters.core.ModDataComponents;
+import me.desht.modularrouters.logic.compiled.CompiledDistributorModule;
 import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import me.desht.modularrouters.block.tile.ICamouflageable;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-@Mod.EventBusSubscriber(modid = FluidRoutersMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FluidRoutersMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientModEvents {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> {
-            MenuScreens.register(ModMenuTypes.FLUID_ROUTER_MENU.get(), FluidRouterScreen::new);
+        event.enqueueWork(ClientModEvents::registerItemModelOverrides);
 
-            MenuScreens.register(ModMenuTypes.FLUID_MODULE_MENU.get(), FluidRouterFluidModuleScreen::new);
+        NeoForge.EVENT_BUS.register(FluidBeamHaloRenderer.class);
+    }
 
-            MenuScreens.register(ModMenuTypes.FLUID_DISTRIBUTOR_MENU.get(), FluidDistributorModuleScreen::new);
-
-            registerItemModelOverrides();
-        });
-
-        MinecraftForge.EVENT_BUS.register(FluidBeamHaloRenderer.class);
+    @SubscribeEvent
+    public static void onRegisterScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenuTypes.FLUID_ROUTER_MENU.get(), FluidRouterScreen::new);
+        event.register(ModMenuTypes.FLUID_MODULE_MENU.get(), FluidRouterFluidModuleScreen::new);
+        event.register(ModMenuTypes.FLUID_DISTRIBUTOR_MENU.get(), FluidDistributorModuleScreen::new);
     }
 
     private static void registerItemModelOverrides() {
-        ItemProperties.register(ModItems.FLUID_DISTRIBUTOR_MODULE.get(), new ResourceLocation(FluidRoutersMod.MODID, "mode"),
+        ItemProperties.register(ModItems.FLUID_DISTRIBUTOR_MODULE.get(), ResourceLocation.fromNamespaceAndPath(FluidRoutersMod.MODID, "mode"),
                 (stack, world, entity, seed) -> {
                     if (entity == null) {
                         return 0.0f;
                     }
-                    CompoundTag compound = stack.getTagElement("modularrouters");
-                    if (compound == null) {
-                        return 0.0f;
-                    }
-                    return compound.getBoolean("Pulling") ? 1.0f : 0.0f;
+                    boolean pulling = stack.getOrDefault(ModDataComponents.DISTRIBUTOR_SETTINGS.get(),
+                            CompiledDistributorModule.DistributorSettings.DEFAULT).isPulling();
+                    return pulling ? 1.0f : 0.0f;
                 });
     }
 

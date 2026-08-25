@@ -9,10 +9,11 @@ import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.config.ConfigHolder;
 import me.desht.modularrouters.container.ModuleMenu;
+import me.desht.modularrouters.core.ModItems;
+import me.desht.modularrouters.item.module.ITargetedModule;
 import me.desht.modularrouters.item.module.SenderModule2;
-import me.desht.modularrouters.item.module.TargetedModule;
 import me.desht.modularrouters.logic.ModuleTarget;
-import me.desht.modularrouters.logic.filter.matchers.IItemMatcher;
+import me.desht.modularrouters.api.matching.IItemMatcher;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +26,7 @@ public class FluidDistributorModule extends SenderModule2 {
     private static final TintColor TINT_COLOR = new TintColor(240, 240, 60);
 
     public FluidDistributorModule() {
-        super(CompiledFluidDistributorModule::new);
+        super(ModItems.moduleProps(), CompiledFluidDistributorModule::new);
     }
 
     @Override
@@ -34,13 +35,13 @@ public class FluidDistributorModule extends SenderModule2 {
     }
 
     @Override
-    protected int getMaxTargets() {
+    public int getMaxTargets() {
         return 8;
     }
 
     @Override
     public List<ModuleTarget> getStoredPositions(@Nonnull ItemStack stack) {
-        return ImmutableList.copyOf(TargetedModule.getTargets(stack, false));
+        return ImmutableList.copyOf(ITargetedModule.getTargets(stack, false));
     }
 
     @Override

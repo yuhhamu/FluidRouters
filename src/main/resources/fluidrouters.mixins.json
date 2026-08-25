@@ -2,13 +2,12 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.yuuhamu.fluidrouters.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
   "refmap": "fluidrouters.refmap.json",
   "mixins": [
     "MFLocatorMixin",
     "CamouflageUpgradeMixin",
-    "CamouflageableBlockMixin",
-    "ModuleSettingsMessageMixin"
+    "CamouflageableBlockMixin"
   ],
   "client": [],
   "server": [],

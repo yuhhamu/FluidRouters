@@ -1,8 +1,7 @@
 package com.yuuhamu.fluidrouters.client.screen.module;
 
 import me.desht.modularrouters.client.gui.widgets.textfield.IntegerTextField;
-import me.desht.modularrouters.client.gui.widgets.textfield.TextFieldManager;
-import me.desht.modularrouters.client.gui.module.AbstractModuleScreen;
+import me.desht.modularrouters.client.gui.module.ModuleScreen;
 import me.desht.modularrouters.container.ModuleMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -11,7 +10,7 @@ import org.apache.commons.lang3.Range;
 
 import java.util.Optional;
 
-public class FluidRouterFluidModuleScreen extends AbstractModuleScreen {
+public class FluidRouterFluidModuleScreen extends ModuleScreen {
 
     private int ourSendDelay;
 
@@ -24,8 +23,8 @@ public class FluidRouterFluidModuleScreen extends AbstractModuleScreen {
     }
 
     @Override
-    protected IntegerTextField buildRegulationTextField(TextFieldManager manager) {
-        IntegerTextField tf = new IntegerTextField(manager, font, leftPos + 128, topPos + 90, 40, 12, Range.between(0, Integer.MAX_VALUE));
+    protected IntegerTextField buildRegulationTextField() {
+        IntegerTextField tf = new IntegerTextField(font, leftPos + 128, topPos + 90, 40, 12, Range.between(0, Integer.MAX_VALUE));
         tf.setValue(getRegulatorAmount());
         tf.setResponder((str) -> {
             setRegulatorAmount(str.isEmpty() ? 0 : Integer.parseInt(str));

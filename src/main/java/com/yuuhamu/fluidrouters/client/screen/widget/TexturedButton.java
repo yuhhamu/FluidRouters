@@ -5,14 +5,13 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.gui.widget.ExtendedButton;
+import net.neoforged.neoforge.client.gui.widget.ExtendedButton;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public abstract class TexturedButton extends ExtendedButton implements ITooltipButton {
-    @SuppressWarnings("removal")
-    static final ResourceLocation TEXTURE = new ResourceLocation("modularrouters", "textures/gui/widgets.png");
+    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("modularrouters", "textures/gui/widgets.png");
 
     protected final List<Component> tooltip1;
 

@@ -1,43 +1,33 @@
 package com.yuuhamu.fluidrouters.network;
 
-import com.yuuhamu.fluidrouters.FluidRoutersMod;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public class PacketHandler {
 
-    private static final String PROTOCOL_VERSION = "1";
+    public static void register(IEventBus modEventBus) {
+        modEventBus.addListener(PacketHandler::registerPayloads);
+    }
 
-    public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(FluidRoutersMod.MODID, "main"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals
-    );
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
 
-    private static int id = 0;
-
-    public static void register() {
-        NETWORK.registerMessage(id++,
-                FluidRouterSettingsMessage.class,
-                FluidRouterSettingsMessage::toBytes,
-                FluidRouterSettingsMessage::new,
+        registrar.playBidirectional(
+                FluidRouterSettingsMessage.TYPE,
+                FluidRouterSettingsMessage.STREAM_CODEC,
                 FluidRouterSettingsMessage::handle);
-        NETWORK.registerMessage(id++,
-                FluidRouterTankSyncMessage.class,
-                FluidRouterTankSyncMessage::toBytes,
-                FluidRouterTankSyncMessage::new,
+        registrar.playBidirectional(
+                FluidRouterTankSyncMessage.TYPE,
+                FluidRouterTankSyncMessage.STREAM_CODEC,
                 FluidRouterTankSyncMessage::handle);
-        NETWORK.registerMessage(id++,
-                FluidRouterTankInteractMessage.class,
-                FluidRouterTankInteractMessage::toBytes,
-                FluidRouterTankInteractMessage::new,
+        registrar.playToServer(
+                FluidRouterTankInteractMessage.TYPE,
+                FluidRouterTankInteractMessage.STREAM_CODEC,
                 FluidRouterTankInteractMessage::handle);
-        NETWORK.registerMessage(id++,
-                FluidItemBeamMessage.class,
-                FluidItemBeamMessage::toBytes,
-                FluidItemBeamMessage::new,
+        registrar.playToClient(
+                FluidItemBeamMessage.TYPE,
+                FluidItemBeamMessage.STREAM_CODEC,
                 FluidItemBeamMessage::handle);
     }
 }

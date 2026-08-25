@@ -4,10 +4,10 @@ import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule2;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
 import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.container.ModuleMenu;
-import me.desht.modularrouters.item.module.FluidModule1.FluidDirection;
+import me.desht.modularrouters.core.ModDataComponents;
 import me.desht.modularrouters.item.module.FluidModule2;
-import me.desht.modularrouters.logic.compiled.CompiledFluidModule1;
-import net.minecraft.nbt.CompoundTag;
+import me.desht.modularrouters.logic.compiled.CompiledFluidModule;
+import me.desht.modularrouters.logic.settings.TransferDirection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +26,7 @@ public class FluidPullerModule2 extends FluidModule2 {
     public FluidPullerModule2() {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
-            FluidTransferUpgradeLogic.forceDirection(stack, FluidDirection.IN);
+            FluidTransferUpgradeLogic.forceDirection(stack, TransferDirection.TO_ROUTER);
             return new CompiledFluidTransferModule2(router, stack);
         });
     }
@@ -39,8 +39,9 @@ public class FluidPullerModule2 extends FluidModule2 {
     @Override
     public ItemStack getDefaultInstance() {
         ItemStack stack = super.getDefaultInstance();
-        CompoundTag tag = me.desht.modularrouters.util.ModuleHelper.validateNBTForWriting(stack);
-        tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) FluidDirection.IN.ordinal());
+        CompiledFluidModule.FluidModuleSettings defaults = CompiledFluidModule.FluidModuleSettings.DEFAULT;
+        stack.set(ModDataComponents.FLUID_SETTINGS.get(), new CompiledFluidModule.FluidModuleSettings(
+                defaults.maxTransfer(), TransferDirection.TO_ROUTER, defaults.forceEmpty(), defaults.regulateAbsolute()));
         return stack;
     }
 

@@ -2,19 +2,19 @@ package com.yuuhamu.fluidrouters.registry;
 
 import com.yuuhamu.fluidrouters.FluidRoutersMod;
 import com.yuuhamu.fluidrouters.block.FluidRouterBlock;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModBlocks {
 
     public static final DeferredRegister<Block> REGISTRY =
-            DeferredRegister.create(ForgeRegistries.BLOCKS, FluidRoutersMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.BLOCK, FluidRoutersMod.MODID);
 
-    public static final RegistryObject<Block> FLUID_ROUTER = REGISTRY.register("fluid_router",
+    public static final DeferredHolder<Block, Block> FLUID_ROUTER = REGISTRY.register("fluid_router",
             () -> new FluidRouterBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.5F)

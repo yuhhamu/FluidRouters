@@ -1,13 +1,13 @@
 package com.yuuhamu.fluidrouters.client.screen.widget;
 
-import me.desht.modularrouters.logic.RouterRedstoneBehaviour;
+import me.desht.modularrouters.logic.settings.RedstoneBehaviour;
 import net.minecraft.network.chat.Component;
 
 import java.util.Collections;
 import java.util.List;
 
-public class RedstoneBehaviourButton extends TexturedCyclerButton<RouterRedstoneBehaviour> {
-    public RedstoneBehaviourButton(int x, int y, int width, int height, RouterRedstoneBehaviour initialVal, ISendToServer dataSyncer) {
+public class RedstoneBehaviourButton extends TexturedCyclerButton<RedstoneBehaviour> {
+    public RedstoneBehaviourButton(int x, int y, int width, int height, RedstoneBehaviour initialVal, ISendToServer dataSyncer) {
         super(x, y, width, height, initialVal, dataSyncer);
     }
 

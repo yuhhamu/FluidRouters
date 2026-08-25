@@ -2,10 +2,10 @@ package com.yuuhamu.fluidrouters.logic.compiled;
 
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
 import me.desht.modularrouters.logic.ModuleTarget;
-import me.desht.modularrouters.logic.compiled.CompiledFluidModule2;
+import me.desht.modularrouters.logic.compiled.CompiledFluidModule;
 import net.minecraft.world.item.ItemStack;
 
-public class CompiledFluidTransferModule2 extends CompiledFluidModule2 {
+public class CompiledFluidTransferModule2 extends CompiledFluidModule {
 
     private final ModularRouterBlockEntity router;
 

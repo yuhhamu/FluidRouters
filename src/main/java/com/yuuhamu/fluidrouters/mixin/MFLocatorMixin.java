@@ -24,7 +24,7 @@ public class MFLocatorMixin {
     @Inject(method = "getRouter", at = @At("HEAD"), cancellable = true)
     private void fluidrouters$getRouterUntyped(Level world, CallbackInfoReturnable<Optional<ModularRouterBlockEntity>> cir) {
         MFLocator self = (MFLocator) (Object) this;
-        BlockPos pos = self.routerPos;
+        BlockPos pos = self.routerPos();
         if (pos == null) {
             return;
         }

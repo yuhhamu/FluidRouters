@@ -2,14 +2,12 @@ package com.yuuhamu.fluidrouters.block;
 
 import com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity;
 import com.yuuhamu.fluidrouters.network.FluidRouterSettingsMessage;
-import com.yuuhamu.fluidrouters.network.PacketHandler;
 import me.desht.modularrouters.block.ModularRouterBlock;
 import me.desht.modularrouters.util.InventoryUtils;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -19,7 +17,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 
@@ -36,15 +33,14 @@ public class FluidRouterBlock extends ModularRouterBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
-                                  InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                             BlockHitResult hit) {
         if (!player.isSteppingCarefully() && level.getBlockEntity(pos) instanceof FluidRouterBlockEntity router) {
             if (router.isPermitted(player) && !level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-                PacketHandler.NETWORK.send(PacketDistributor.PLAYER.with(() -> serverPlayer),
-                        new FluidRouterSettingsMessage(router));
-                NetworkHooks.openScreen(serverPlayer, router, pos);
+                PacketDistributor.sendToPlayer(serverPlayer, new FluidRouterSettingsMessage(router));
+                serverPlayer.openMenu(router, buf -> buf.writeBlockPos(pos));
             }
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
     }
@@ -63,7 +59,7 @@ public class FluidRouterBlock extends ModularRouterBlock {
     @Override
     public int getAnalogOutputSignal(BlockState blockState, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof FluidRouterBlockEntity router
-                ? net.minecraftforge.items.ItemHandlerHelper.calcRedstoneFromInventory(router.getBuffer())
+                ? net.neoforged.neoforge.items.ItemHandlerHelper.calcRedstoneFromInventory(router.getBuffer())
                 : 0;
     }
 

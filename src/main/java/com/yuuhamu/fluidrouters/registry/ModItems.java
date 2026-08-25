@@ -10,44 +10,44 @@ import com.yuuhamu.fluidrouters.item.module.FluidSenderModule2;
 import com.yuuhamu.fluidrouters.item.module.FluidSenderModule3;
 import com.yuuhamu.fluidrouters.item.module.FluidVoidModule;
 import com.yuuhamu.fluidrouters.item.upgrade.TankUpgrade;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModItems {
 
     public static final DeferredRegister<Item> REGISTRY =
-            DeferredRegister.create(ForgeRegistries.ITEMS, FluidRoutersMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.ITEM, FluidRoutersMod.MODID);
 
-    public static final RegistryObject<Item> FLUID_ROUTER = REGISTRY.register("fluid_router",
+    public static final DeferredHolder<Item, Item> FLUID_ROUTER = REGISTRY.register("fluid_router",
             () -> new BlockItem(ModBlocks.FLUID_ROUTER.get(), new Item.Properties()));
 
-    public static final RegistryObject<Item> FLUID_PULLER_MODULE = REGISTRY.register("fluid_puller_module",
+    public static final DeferredHolder<Item, Item> FLUID_PULLER_MODULE = REGISTRY.register("fluid_puller_module",
             FluidPullerModule::new);
 
-    public static final RegistryObject<Item> FLUID_SENDER_MODULE = REGISTRY.register("fluid_sender_module",
+    public static final DeferredHolder<Item, Item> FLUID_SENDER_MODULE = REGISTRY.register("fluid_sender_module",
             FluidSenderModule::new);
 
-    public static final RegistryObject<Item> FLUID_PULLER_MODULE_2 = REGISTRY.register("fluid_puller_module_2",
+    public static final DeferredHolder<Item, Item> FLUID_PULLER_MODULE_2 = REGISTRY.register("fluid_puller_module_2",
             FluidPullerModule2::new);
 
-    public static final RegistryObject<Item> FLUID_SENDER_MODULE_2 = REGISTRY.register("fluid_sender_module_2",
+    public static final DeferredHolder<Item, Item> FLUID_SENDER_MODULE_2 = REGISTRY.register("fluid_sender_module_2",
             FluidSenderModule2::new);
 
-    public static final RegistryObject<Item> FLUID_SENDER_MODULE_3 = REGISTRY.register("fluid_sender_module_3",
+    public static final DeferredHolder<Item, Item> FLUID_SENDER_MODULE_3 = REGISTRY.register("fluid_sender_module_3",
             FluidSenderModule3::new);
 
-    public static final RegistryObject<Item> FLUID_DISTRIBUTOR_MODULE = REGISTRY.register("fluid_distributor_module",
+    public static final DeferredHolder<Item, Item> FLUID_DISTRIBUTOR_MODULE = REGISTRY.register("fluid_distributor_module",
             FluidDistributorModule::new);
 
-    public static final RegistryObject<Item> TANK_UPGRADE = REGISTRY.register("tank_upgrade",
+    public static final DeferredHolder<Item, TankUpgrade> TANK_UPGRADE = REGISTRY.register("tank_upgrade",
             TankUpgrade::new);
 
-    public static final RegistryObject<Item> BALANCER_AUGMENT = REGISTRY.register("balancer_augment",
+    public static final DeferredHolder<Item, Item> BALANCER_AUGMENT = REGISTRY.register("balancer_augment",
             BalancerAugment::new);
 
-    public static final RegistryObject<Item> FLUID_VOID_MODULE = REGISTRY.register("fluid_void_module",
+    public static final DeferredHolder<Item, Item> FLUID_VOID_MODULE = REGISTRY.register("fluid_void_module",
             FluidVoidModule::new);
 }

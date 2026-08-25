@@ -1,52 +1,51 @@
 package com.yuuhamu.fluidrouters.network;
 
+import com.yuuhamu.fluidrouters.FluidRoutersMod;
 import com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
-import me.desht.modularrouters.client.util.ClientUtil;
-import me.desht.modularrouters.logic.RouterRedstoneBehaviour;
+import me.desht.modularrouters.logic.settings.RedstoneBehaviour;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.function.Supplier;
+public record FluidRouterSettingsMessage(BlockPos pos, RedstoneBehaviour redstoneBehaviour,
+                                          boolean ecoMode,
+                                          ModularRouterBlockEntity.EnergyDirection energyDirection)
+        implements CustomPacketPayload {
 
-public class FluidRouterSettingsMessage {
-    private final boolean ecoMode;
-    private final RouterRedstoneBehaviour redstoneBehaviour;
-    private final ModularRouterBlockEntity.EnergyDirection energyDirection;
-    private final BlockPos pos;
+    public static final CustomPacketPayload.Type<FluidRouterSettingsMessage> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(FluidRoutersMod.MODID, "router_settings"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, FluidRouterSettingsMessage> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, FluidRouterSettingsMessage::pos,
+            ByteBufCodecs.idMapper(i -> RedstoneBehaviour.values()[i], Enum::ordinal), FluidRouterSettingsMessage::redstoneBehaviour,
+            ByteBufCodecs.BOOL, FluidRouterSettingsMessage::ecoMode,
+            ByteBufCodecs.idMapper(i -> ModularRouterBlockEntity.EnergyDirection.values()[i], Enum::ordinal), FluidRouterSettingsMessage::energyDirection,
+            FluidRouterSettingsMessage::new
+    );
 
     public FluidRouterSettingsMessage(ModularRouterBlockEntity router) {
-        this.pos = router.getBlockPos();
-        this.redstoneBehaviour = router.getRedstoneBehaviour();
-        this.ecoMode = router.getEcoMode();
-        this.energyDirection = router.getEnergyDirection();
+        this(router.getBlockPos(), router.getRedstoneBehaviour(), router.getEcoMode(), router.getEnergyDirection());
     }
 
-    FluidRouterSettingsMessage(FriendlyByteBuf buffer) {
-        pos = buffer.readBlockPos();
-        redstoneBehaviour = RouterRedstoneBehaviour.values()[buffer.readByte()];
-        ecoMode = buffer.readBoolean();
-        energyDirection = buffer.readEnum(ModularRouterBlockEntity.EnergyDirection.class);
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
-    public void toBytes(FriendlyByteBuf byteBuf) {
-        byteBuf.writeBlockPos(pos);
-        byteBuf.writeByte(redstoneBehaviour.ordinal());
-        byteBuf.writeBoolean(ecoMode);
-        byteBuf.writeEnum(energyDirection);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Level w = ctx.get().getSender() == null ? ClientUtil.theClientWorld() : ctx.get().getSender().level();
-            if (w.getBlockEntity(pos) instanceof FluidRouterBlockEntity router) {
-                router.setRedstoneBehaviour(redstoneBehaviour);
-                router.setEcoMode(ecoMode);
-                router.setEnergyDirection(energyDirection);
+    public static void handle(FluidRouterSettingsMessage payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Level level = context.player().level();
+            if (level.getBlockEntity(payload.pos()) instanceof FluidRouterBlockEntity router) {
+                router.setRedstoneBehaviour(payload.redstoneBehaviour());
+                router.setEcoMode(payload.ecoMode());
+                router.setEnergyDirection(payload.energyDirection());
             }
         });
-        ctx.get().setPacketHandled(true);
     }
 }

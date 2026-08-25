@@ -3,37 +3,37 @@ package com.yuuhamu.fluidrouters.registry;
 import com.yuuhamu.fluidrouters.FluidRoutersMod;
 import com.yuuhamu.fluidrouters.menu.FluidRouterMenu;
 import me.desht.modularrouters.container.ModuleMenu;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraftforge.common.extensions.IForgeMenuType;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModMenuTypes {
 
     public static final DeferredRegister<MenuType<?>> REGISTRY =
-            DeferredRegister.create(ForgeRegistries.MENU_TYPES, FluidRoutersMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.MENU, FluidRoutersMod.MODID);
 
-    public static final RegistryObject<MenuType<FluidRouterMenu>> FLUID_ROUTER_MENU =
+    public static final DeferredHolder<MenuType<?>, MenuType<FluidRouterMenu>> FLUID_ROUTER_MENU =
             REGISTRY.register("fluid_router_menu",
-                    () -> IForgeMenuType.create((windowId, inv, data) ->
+                    () -> IMenuTypeExtension.create((windowId, inv, data) ->
                             new FluidRouterMenu(windowId, inv, data.readBlockPos())));
 
-    public static final RegistryObject<MenuType<ModuleMenu>> FLUID_MODULE_MENU =
+    public static final DeferredHolder<MenuType<?>, MenuType<ModuleMenu>> FLUID_MODULE_MENU =
             REGISTRY.register("fluid_module_menu",
-                    () -> IForgeMenuType.create(ModMenuTypes::createFluidModuleMenu));
+                    () -> IMenuTypeExtension.create(ModMenuTypes::createFluidModuleMenu));
 
-    private static ModuleMenu createFluidModuleMenu(int windowId, Inventory inv, FriendlyByteBuf buf) {
+    private static ModuleMenu createFluidModuleMenu(int windowId, Inventory inv, RegistryFriendlyByteBuf buf) {
         return new ModuleMenu(FLUID_MODULE_MENU.get(), windowId, inv, buf);
     }
 
-    public static final RegistryObject<MenuType<ModuleMenu>> FLUID_DISTRIBUTOR_MENU =
+    public static final DeferredHolder<MenuType<?>, MenuType<ModuleMenu>> FLUID_DISTRIBUTOR_MENU =
             REGISTRY.register("fluid_distributor_menu",
-                    () -> IForgeMenuType.create(ModMenuTypes::createFluidDistributorMenu));
+                    () -> IMenuTypeExtension.create(ModMenuTypes::createFluidDistributorMenu));
 
-    private static ModuleMenu createFluidDistributorMenu(int windowId, Inventory inv, FriendlyByteBuf buf) {
+    private static ModuleMenu createFluidDistributorMenu(int windowId, Inventory inv, RegistryFriendlyByteBuf buf) {
         return new ModuleMenu(FLUID_DISTRIBUTOR_MENU.get(), windowId, inv, buf);
     }
 }

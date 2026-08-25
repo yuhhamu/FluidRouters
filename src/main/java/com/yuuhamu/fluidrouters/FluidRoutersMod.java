@@ -7,29 +7,32 @@ import com.yuuhamu.fluidrouters.registry.ModCreativeTabs;
 import com.yuuhamu.fluidrouters.registry.ModItems;
 import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
 @Mod(FluidRoutersMod.MODID)
 public class FluidRoutersMod {
 
     public static final String MODID = "fluidrouters";
 
-    @SuppressWarnings("removal")
-    public FluidRoutersMod() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
-
+    public FluidRoutersMod(IEventBus modEventBus, ModContainer container) {
         ModBlocks.REGISTRY.register(modEventBus);
         ModItems.REGISTRY.register(modEventBus);
         ModBlockEntities.REGISTRY.register(modEventBus);
         ModMenuTypes.REGISTRY.register(modEventBus);
         ModCreativeTabs.REGISTRY.register(modEventBus);
 
-        PacketHandler.register();
+        PacketHandler.register(modEventBus);
+        modEventBus.addListener(FluidRoutersMod::registerCapabilities);
 
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, FluidRoutersConfig.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, FluidRoutersConfig.SPEC);
+    }
+
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, ModBlockEntities.FLUID_ROUTER.get(),
+                (router, side) -> router.getTank());
     }
 }

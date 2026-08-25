@@ -6,45 +6,34 @@ package com.yuuhamu.fluidrouters.logic.compiled;
 import com.yuuhamu.fluidrouters.block.entity.FluidRouterBlockEntity;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
 import me.desht.modularrouters.core.ModItems;
-import me.desht.modularrouters.item.augment.AugmentItem;
-import me.desht.modularrouters.item.module.FluidModule1.FluidDirection;
-import me.desht.modularrouters.item.module.TargetedModule;
+import me.desht.modularrouters.item.module.ITargetedModule;
 import me.desht.modularrouters.logic.ModuleTarget;
 import me.desht.modularrouters.logic.compiled.CompiledDistributorModule;
 import me.desht.modularrouters.logic.filter.Filter;
-import me.desht.modularrouters.util.ModuleHelper;
-import net.minecraft.nbt.CompoundTag;
+import me.desht.modularrouters.logic.settings.TransferDirection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidUtil;
-import net.minecraftforge.fluids.capability.IFluidHandler;
-import net.minecraftforge.fluids.capability.templates.FluidTank;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public class CompiledFluidDistributorModule extends CompiledDistributorModule {
 
-    public enum DistributionStrategy {
-        ROUND_ROBIN, RANDOM, NEAREST_FIRST, FURTHEST_FIRST
-    }
-
-    public static final String NBT_STRATEGY = "DistStrategy";
-
-    public static final String NBT_PULLING = "Pulling";
-
     private final Filter filter;
     private final int regulationAmount;
     private final List<ModuleTarget> targets;
-    private final DistributionStrategy strategy;
+    private final CompiledDistributorModule.DistributionStrategy strategy;
     private final boolean pulling;
 
     private final boolean balancerActive;
@@ -54,28 +43,23 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     public CompiledFluidDistributorModule(ModularRouterBlockEntity router, ItemStack stack) {
         super(router, stack);
 
-        AugmentItem.AugmentCounter augmentCounter = new AugmentItem.AugmentCounter(stack);
-        this.filter = new Filter(stack, false, augmentCounter.getAugmentCount(ModItems.FILTER_ROUND_ROBIN_AUGMENT.get()) > 0);
-        int rawRegulation = ModuleHelper.getRegulatorAmount(stack);
-        this.regulationAmount = augmentCounter.getAugmentCount(ModItems.REGULATOR_AUGMENT.get()) > 0 ? rawRegulation : 0;
+        this.filter = new Filter(stack, false,
+                getAugmentCount(ModItems.FILTER_ROUND_ROBIN_AUGMENT.get()) > 0,
+                router.getLevel().registryAccess());
+        this.regulationAmount = getRegulationAmount();
 
-        CompoundTag compound = stack.getTagElement("modularrouters");
-        if (compound != null && compound.contains(NBT_STRATEGY)) {
-            strategy = DistributionStrategy.values()[compound.getInt(NBT_STRATEGY)];
-        } else {
-            strategy = DistributionStrategy.ROUND_ROBIN;
-        }
-        pulling = compound != null && compound.getBoolean(NBT_PULLING);
+        this.strategy = getDistributionStrategy();
+        this.pulling = isPulling();
 
-        this.balancerActive = strategy == DistributionStrategy.ROUND_ROBIN
-                && augmentCounter.getAugmentCount(com.yuuhamu.fluidrouters.registry.ModItems.BALANCER_AUGMENT.get()) > 0;
+        this.balancerActive = strategy == CompiledDistributorModule.DistributionStrategy.ROUND_ROBIN
+                && getAugmentCount(com.yuuhamu.fluidrouters.registry.ModItems.BALANCER_AUGMENT.get()) > 0;
 
         boolean checkNames = router != null && !router.getLevel().isClientSide();
-        Set<ModuleTarget> raw = TargetedModule.getTargets(stack, checkNames);
+        Set<ModuleTarget> raw = ITargetedModule.getTargets(stack, checkNames);
         List<ModuleTarget> list = new ArrayList<>(raw);
         if (router != null) {
             list.sort(Comparator.comparingDouble(t -> distSq(t, router)));
-            if (strategy == DistributionStrategy.FURTHEST_FIRST) {
+            if (strategy == CompiledDistributorModule.DistributionStrategy.FURTHEST_FIRST) {
                 nextTarget = list.size() - 1;
             }
         }
@@ -104,7 +88,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         ModuleTarget target = pickTarget(fluidRouter);
         if (target == null) return false;
 
-        LazyOptional<IFluidHandler> targetCap = resolveHandler(fluidRouter, target);
+        Optional<IFluidHandler> targetCap = resolveHandler(fluidRouter, target);
         return targetCap.map(handler -> transfer(fluidRouter, target, handler)).orElse(false);
     }
 
@@ -163,7 +147,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
             if (pulling && tankLevel >= regulationAmount) return false;
         }
 
-        FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
+        TransferDirection direction = pulling ? TransferDirection.TO_ROUTER : TransferDirection.FROM_ROUTER;
         int allowance = router.getCurrentFluidTransferAllowance(direction);
         if (allowance <= 0) return false;
 
@@ -187,7 +171,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
 
     private boolean executeBalanced(FluidRouterBlockEntity router) {
         FluidTank tank = router.getTank();
-        FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
+        TransferDirection direction = pulling ? TransferDirection.TO_ROUTER : TransferDirection.FROM_ROUTER;
         int allowance = router.getCurrentFluidTransferAllowance(direction);
         if (allowance <= 0) return false;
 
@@ -200,8 +184,8 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
 
         List<TargetInfo> infos = new ArrayList<>();
         for (ModuleTarget t : targets) {
-            LazyOptional<IFluidHandler> capOpt = resolveHandler(router, t);
-            if (!capOpt.isPresent()) continue;
+            Optional<IFluidHandler> capOpt = resolveHandler(router, t);
+            if (capOpt.isEmpty()) continue;
             IFluidHandler h = capOpt.orElse(null);
             if (h == null) continue;
 
@@ -314,7 +298,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         return result;
     }
 
-    private LazyOptional<IFluidHandler> resolveHandler(FluidRouterBlockEntity router, ModuleTarget t) {
+    private Optional<IFluidHandler> resolveHandler(FluidRouterBlockEntity router, ModuleTarget t) {
         Level routerLevel = router.getLevel();
         Level targetLevel;
         if (routerLevel != null && t.gPos.dimension().equals(routerLevel.dimension())) {
@@ -325,7 +309,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
             targetLevel = null;
         }
         if (targetLevel == null || !targetLevel.isLoaded(t.gPos.pos())) {
-            return LazyOptional.empty();
+            return Optional.empty();
         }
         return FluidUtil.getFluidHandler(targetLevel, t.gPos.pos(), t.face);
     }

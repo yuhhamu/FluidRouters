@@ -8,11 +8,10 @@ import com.yuuhamu.fluidrouters.client.screen.widget.RedstoneBehaviourButton;
 import com.yuuhamu.fluidrouters.menu.FluidRouterMenu;
 import com.yuuhamu.fluidrouters.network.FluidRouterSettingsMessage;
 import com.yuuhamu.fluidrouters.network.FluidRouterTankInteractMessage;
-import com.yuuhamu.fluidrouters.network.PacketHandler;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
-import me.desht.modularrouters.client.ClientSetup;
+import me.desht.modularrouters.client.ModularRoutersClient;
 import me.desht.modularrouters.item.module.ModuleItem;
-import me.desht.modularrouters.network.OpenGuiMessage;
+import me.desht.modularrouters.network.messages.OpenGuiMessage;
 import me.desht.modularrouters.util.MFLocator;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -25,17 +24,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.fluids.FluidStack;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> implements ISendToServer {
 
-    @SuppressWarnings("removal")
     private static final ResourceLocation TEXTURE =
-            new ResourceLocation("modularrouters", "textures/gui/router.png");
+            ResourceLocation.fromNamespaceAndPath("modularrouters", "textures/gui/router.png");
 
     private static final int LABEL_YPOS = 5;
     private static final int MODULE_LABEL_YPOS = 60;
@@ -81,7 +80,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
 
         router.setRedstoneBehaviour(redstoneBehaviourButton.getState());
         router.setEcoMode(ecoButton.isToggled());
-        PacketHandler.NETWORK.sendToServer(new FluidRouterSettingsMessage(router));
+        PacketDistributor.sendToServer(new FluidRouterSettingsMessage(router));
     }
 
     @Override
@@ -153,7 +152,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if ((button == 0 || button == 1) && isHoveringTank((int) mouseX, (int) mouseY)) {
-            PacketHandler.NETWORK.sendToServer(
+            PacketDistributor.sendToServer(
                     new FluidRouterTankInteractMessage(menu.getRouter().getBlockPos(), button == 0));
             return true;
         }
@@ -165,7 +164,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return ClientSetup.keybindConfigure.getKey().getValue() == keyCode
+        return ModularRoutersClient.keybindConfigure.getKey().getValue() == keyCode
                 ? this.handleModuleConfig()
                 : super.keyPressed(keyCode, scanCode, modifiers);
     }
@@ -180,7 +179,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
             return false;
         }
         MFLocator locator = MFLocator.moduleInRouter(menu.getRouter().getBlockPos(), relativeIndex);
-        me.desht.modularrouters.network.PacketHandler.NETWORK.sendToServer(OpenGuiMessage.openModuleInRouter(locator));
+        PacketDistributor.sendToServer(OpenGuiMessage.openModuleInRouter(locator));
         return true;
     }
 
@@ -192,7 +191,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
             lines.add(Component.translatable("gui.fluidrouters.tank.capacity",
                     Component.translatable("modularrouters.guiText.tooltip.regulator.labelFluidmB", capacity)));
         } else {
-            lines.add(fluidStack.getDisplayName());
+            lines.add(fluidStack.getHoverName());
             lines.add(Component.translatable("modularrouters.guiText.tooltip.regulator.labelFluidmB", fluidStack.getAmount())
                     .append(" / ")
                     .append(Component.translatable("modularrouters.guiText.tooltip.regulator.labelFluidmB", capacity)));

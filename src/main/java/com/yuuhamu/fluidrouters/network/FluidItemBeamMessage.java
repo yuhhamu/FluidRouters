@@ -1,82 +1,64 @@
 package com.yuuhamu.fluidrouters.network;
 
+import com.yuuhamu.fluidrouters.FluidRoutersMod;
 import com.yuuhamu.fluidrouters.client.render.FluidBeamHaloRenderer;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
-import me.desht.modularrouters.client.util.ClientUtil;
 import me.desht.modularrouters.util.BeamData;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import javax.annotation.Nullable;
-import java.util.function.Supplier;
+import java.util.Optional;
 
-public class FluidItemBeamMessage {
-    private final BlockPos routerPos;
-    private final BlockPos targetPos;
-    private final int duration;
-    private final int baseColor;
-    private final boolean reversed;
-    @Nullable
-    private final ResourceLocation fluidId;
+public record FluidItemBeamMessage(BlockPos routerPos, BlockPos targetPos, int duration, int baseColor,
+                                    boolean reversed, Optional<ResourceLocation> fluidId)
+        implements CustomPacketPayload {
 
-    public FluidItemBeamMessage(BlockPos routerPos, BlockPos targetPos, int duration, int baseColor,
-                                 boolean reversed, @Nullable ResourceLocation fluidId) {
-        this.routerPos = routerPos;
-        this.targetPos = targetPos;
-        this.duration = duration;
-        this.baseColor = baseColor;
-        this.reversed = reversed;
-        this.fluidId = fluidId;
+    public static final CustomPacketPayload.Type<FluidItemBeamMessage> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(FluidRoutersMod.MODID, "item_beam"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, FluidItemBeamMessage> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, FluidItemBeamMessage::routerPos,
+            BlockPos.STREAM_CODEC, FluidItemBeamMessage::targetPos,
+            ByteBufCodecs.VAR_INT, FluidItemBeamMessage::duration,
+            ByteBufCodecs.INT, FluidItemBeamMessage::baseColor,
+            ByteBufCodecs.BOOL, FluidItemBeamMessage::reversed,
+            ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), FluidItemBeamMessage::fluidId,
+            FluidItemBeamMessage::new
+    );
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
-    FluidItemBeamMessage(FriendlyByteBuf buf) {
-        this.routerPos = buf.readBlockPos();
-        this.targetPos = buf.readBlockPos();
-        this.duration = buf.readVarInt();
-        this.baseColor = buf.readInt();
-        this.reversed = buf.readBoolean();
-        this.fluidId = buf.readBoolean() ? buf.readResourceLocation() : null;
-    }
-
-    public void toBytes(FriendlyByteBuf buf) {
-        buf.writeBlockPos(routerPos);
-        buf.writeBlockPos(targetPos);
-        buf.writeVarInt(duration);
-        buf.writeInt(baseColor);
-        buf.writeBoolean(reversed);
-        buf.writeBoolean(fluidId != null);
-        if (fluidId != null) {
-            buf.writeResourceLocation(fluidId);
-        }
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            Level level = ClientUtil.theClientWorld();
-            if (level == null || !(level.getBlockEntity(routerPos) instanceof ModularRouterBlockEntity router)) {
+    public static void handle(FluidItemBeamMessage payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            Level level = context.player().level();
+            if (!(level.getBlockEntity(payload.routerPos()) instanceof ModularRouterBlockEntity router)) {
                 return;
             }
-            BeamData data = new BeamData(duration, targetPos, baseColor);
-            if (reversed) {
-                data = data.reverseItems();
-            }
+            BeamData data = new BeamData.Builder(payload.routerPos(), payload.targetPos(), payload.duration(), payload.baseColor())
+                    .reversed(payload.reversed())
+                    .build();
             router.addItemBeam(data);
 
-            if (fluidId != null) {
-                Fluid fluid = ForgeRegistries.FLUIDS.getValue(fluidId);
-                if (fluid != null && fluid != Fluids.EMPTY) {
+            payload.fluidId().ifPresent(fluidId -> {
+                Fluid fluid = BuiltInRegistries.FLUID.get(fluidId);
+                if (fluid != Fluids.EMPTY) {
                     int fluidColor = IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
-                    FluidBeamHaloRenderer.add(routerPos, targetPos, duration, fluidColor, reversed);
+                    FluidBeamHaloRenderer.add(payload.routerPos(), payload.targetPos(), payload.duration(), fluidColor, payload.reversed());
                 }
-            }
+            });
         });
-        ctx.get().setPacketHandled(true);
     }
 }

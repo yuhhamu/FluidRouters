@@ -12,7 +12,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
 
 public class FluidRouterMenu extends AbstractContainerMenu {
 
@@ -138,7 +138,7 @@ public class FluidRouterMenu extends AbstractContainerMenu {
 
                 Slot slot = this.slots.get(i);
                 ItemStack itemstack = slot.getItem();
-                if (!itemstack.isEmpty() && ItemStack.isSameItemSameTags(stack, itemstack)) {
+                if (!itemstack.isEmpty() && ItemStack.isSameItemSameComponents(stack, itemstack)) {
                     int j = itemstack.getCount() + stack.getCount();
                     int maxSize = Math.min(slot.getMaxStackSize(itemstack), Math.min(slot.getMaxStackSize(), stack.getMaxStackSize()));
                     if (j <= maxSize) {
@@ -188,7 +188,7 @@ public class FluidRouterMenu extends AbstractContainerMenu {
     }
 
     public static class InstalledModuleSlot extends SlotItemHandler {
-        InstalledModuleSlot(net.minecraftforge.items.IItemHandler itemHandler, int index, int xPosition, int yPosition) {
+        InstalledModuleSlot(net.neoforged.neoforge.items.IItemHandler itemHandler, int index, int xPosition, int yPosition) {
             super(itemHandler, index, xPosition, yPosition);
         }
 

@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 @JeiPlugin
 public class FluidRoutersJeiPlugin implements IModPlugin {
 
-    private static final ResourceLocation PLUGIN_ID = new ResourceLocation("fluidrouters", "jei_plugin");
+    private static final ResourceLocation PLUGIN_ID = ResourceLocation.fromNamespaceAndPath("fluidrouters", "jei_plugin");
 
     @Override
     public ResourceLocation getPluginUid() {

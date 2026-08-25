@@ -1,9 +1,9 @@
 package com.yuuhamu.fluidrouters.client.screen.widget;
 
-import me.desht.modularrouters.client.util.GuiUtil;
 import me.desht.modularrouters.config.ConfigHolder;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class EcoButton extends TexturedToggleButton {
@@ -21,8 +21,13 @@ public class EcoButton extends TexturedToggleButton {
 
     @Override
     public List<Component> getTooltipLines() {
-        return GuiUtil.xlateAndSplit("modularrouters.guiText.tooltip.eco." + isToggled(),
+        String text = Component.translatable("modularrouters.guiText.tooltip.eco." + isToggled(),
                 ConfigHolder.common.router.ecoTimeout.get() / 20.f,
-                ConfigHolder.common.router.lowPowerTickRate.get() / 20.f);
+                ConfigHolder.common.router.lowPowerTickRate.get() / 20.f).getString();
+        List<Component> lines = new ArrayList<>();
+        for (String line : text.split("\n")) {
+            lines.add(Component.literal(line));
+        }
+        return lines;
     }
 }

@@ -3,7 +3,7 @@ package com.yuuhamu.fluidrouters.item.module;
 import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidVoidModule;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
 import me.desht.modularrouters.item.module.VoidModule;
-import me.desht.modularrouters.logic.filter.matchers.IItemMatcher;
+import me.desht.modularrouters.api.matching.IItemMatcher;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 

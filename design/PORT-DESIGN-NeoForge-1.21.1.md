@@ -122,3 +122,113 @@ known-issue #31で確認済みの通り、NeoForgeでは`mezz.jei:jei-<mcVersion
 ---
 
 *本ドキュメントは複数バージョン・複数ModLoader対応ポリシーに基づく移植前設計書として作成。実装着手はユーザーの承認後に行う。*
+
+## 8. 事前検証結果(2026-08-24、Task #23実施)
+
+ModularRouters NeoForge 1.21.1版(Modrinth version 13.2.7、modular-routers-13.2.7+mc1.21.1.jar、
+javap/CFRデコンパイルで実際に確認、Z:\Claude\Tools\_stage\mr_extract / mr_decompiled に成果物保存済み)
+を実際に検証した結果、当初の想定より大きなAPI変更が判明した。以下は全て実際のjarから確認した事実であり、推測は含まない。
+
+### 8.1 MFLocatorがRecordに変更(重要)
+
+Forge版では通常クラスでrouterPos等がpublicフィールドだったが、NeoForge版では
+「public record MFLocator(InteractionHand hand, BlockPos routerPos, int routerSlot, int filterSlot, ItemType itemType)」
+というJava Recordに変更されている。
+
+- self.routerPos のような直接フィールドアクセスは不可能になり、self.routerPos() (アクセサ経由)に書き換える必要がある。
+- コンストラクタ引数の構成も変わっている(hand/routerPos/routerSlot/filterSlot/itemTypeの5つ)。
+- Recordはimplicitにfinalだが、Mixinのバイトコード注入自体はfinalクラスに対して問題なく機能する(サブクラス化ではなく直接注入のため)。
+
+### 8.2 MFLocator#getRouter()のバグはNeoForge版でも再現することを確認(MFLocatorMixinは引き続き必要)
+
+CFRデコンパイル結果、getRouter(Level level)の実装の要旨:
+  routerPosがnullならOptional.emptyを返す、そうでなければ
+  level.getBlockEntity(routerPos, ModBlockEntities.MODULAR_ROUTER.get()) の結果を返す(改行・セミコロンは省略して記載)
+
+Level#getBlockEntity(BlockPos, BlockEntityType)はvanilla標準の厳密型一致ヘルパーであり、
+FluidRouterBlockEntity(独自のBlockEntityType ModBlockEntities.FLUID_ROUTER で登録)には一致しないため、
+Forge版と同じ「FluidRouter上でモジュール設定のその場反映が効かない」問題がNeoForge版でも再現する。
+MFLocatorMixinの存在意義(instanceof直接チェックによる回避)はNeoForgeでも変わらず有効。
+移植時はself.routerPos から self.routerPos() への書き換えのみで済む見込み。
+
+### 8.3 CamouflageUpgradeMixin / CamouflageableBlockMixinはシグネチャ変更なし(低リスク確定)
+
+javapで実際に確認した結果、次の2メソッドはForge版と完全に同一のシグネチャだった:
+  CamouflageUpgrade.isBlockOKForCamo(BlockState) - private static、戻り値boolean
+  CamouflageableBlock.getCamoState(BlockGetter, BlockPos) - パッケージprivate、戻り値ICamouflageable
+
+この2つのMixinは@Mixin対象クラスのimportパス変更が無ければ、ロジック変更ゼロで移植できる見込み
+(CamouflageableBlockが内部でnet.neoforged.neoforge.client.model.data.ModelPropertyを使うようになった等の
+内部実装変更はあるが、Mixinが触る公開/パッケージprivateメソッドのシグネチャには影響しない)。
+
+### 8.4 ModuleSettingsMessageは全面刷新(要再設計、最大の変更点)
+
+Forge版: me.desht.modularrouters.network.ModuleSettingsMessage(CompoundTag payloadを保持する通常クラス、
+  SimpleChannelのlambda$handle$1という合成メソッドにMixin注入)
+
+NeoForge版: パッケージ自体が me.desht.modularrouters.network.messages.ModuleSettingsMessage に変更され、
+  さらに構造が一新されている。CFRデコンパイルで確認した実装の要旨:
+
+  public record ModuleSettingsMessage(MFLocator locator, DataComponentPatch patch) implements CustomPacketPayload
+  ハンドラは静的メソッド handleData(ModuleSettingsMessage message, IPayloadContext context) (lambdaではない)
+  handleData内部では moduleStack.getComponents()をPatchedDataComponentMapへキャストし、
+  pdcm.applyPatch(message.patch)でコンポーネントパッチを直接適用している(CompoundTagのマージではない)
+
+背景: MC1.20.5以降、アイテムの可変データがNBT(CompoundTag)からDataComponent方式へ全面移行しており、
+ModularRouters自身のモジュール設定保存方式もそれに合わせてDataComponentPatchベースに刷新された。
+このためFluidRoutersのModuleSettingsMessageMixin(旧: CompoundTagのキーをマージするロジック)は
+そのまま移植できず、以下の方針で再設計が必要:
+  1. Inject対象を handleData(ModuleSettingsMessage, IPayloadContext) のHEADへ変更(staticメソッド)
+  2. locator.getRouter()の厳密型一致バグ(8.2節)を避けるため、instanceofでFluidRouterBlockEntityを
+     直接探すロジックはそのまま流用可能
+  3. NBTマージ相当の処理は不要になる可能性が高い(本家がPatchedDataComponentMap.applyPatchで
+     既に処理を完結させているため、FluidRouters側で追加するのはrecompileNeeded呼び出しのみで足りるか要確認)
+  4. 「モジュール設定がその場反映されない」バグ(task #9、Forge版でも未修正)の根本原因が
+     このMFLocator#getRouter()の厳密型一致にあることがここで判明した。NeoForge移植と合わせて
+     task #9もこのMixinの再設計で解消できる可能性が高い
+
+### 8.5 ModularRouterBlockEntity - NBT/Capability APIの変更(javap実測)
+
+javapで確認した実際のシグネチャ:
+  public void loadAdditional(CompoundTag, HolderLookup.Provider)  (旧: load(CompoundTag))
+  public void saveAdditional(CompoundTag, HolderLookup.Provider)  (旧も同名だがProvider引数が追加)
+  public CompoundTag getUpdateTag(HolderLookup.Provider)          (旧: getUpdateTag() 引数無し)
+  public void handleUpdateTag(CompoundTag, HolderLookup.Provider) (旧はProvider引数無し)
+
+FluidRouterBlockEntity側のoverrideは全てこのシグネチャに合わせて引数追加が必要(設計doc内の
+既知変更点(3)NBT直列化シグネチャ変更の予想が実測で裏付けられた、known-issue #26と同一パターン)。
+
+getCapability(Capability<T>, Direction)というoverrideメソッド自体がModularRouterBlockEntityから
+消滅していることを確認。NeoForge側はRegisterCapabilitiesEventでの外部登録方式に完全移行しており、
+FluidRouterBlockEntity側のgetCapabilityオーバーライドは丸ごと削除し、RegisterCapabilitiesEventで
+BlockCapability.get(...)を使ってFLUID_ROUTERブロックエンティティタイプに対して登録する形に書き換える。
+
+getCurrentFluidTransferAllowance/transferredFluidの引数型が変更されている:
+  旧(Forge): FluidModule1.FluidDirection
+  新(NeoForge実測): me.desht.modularrouters.logic.settings.TransferDirection
+このクラス名変更もFluidRouterBlockEntity側のoverride引数型を追随させる必要がある。
+
+参考: ModularRouterBlockEntity自身がgetFluidHandler()やgetBufferCapability(ItemCapability<T,Void>)
+という新規publicメソッドを持つようになっており、NeoForgeのCapability登録方式の実装例として
+FluidRouterBlockEntity側の書き換え時に参照できる。
+
+## 9. Gradleスケルトン移植状況(2026-08-24、Task #25実施中)
+
+Z:\Claude\Projects\MinecraftMods\FluidRouters\NeoForge\1.21.1 に以下を新規作成済み(git未コミット):
+  settings.gradle / build.gradle / gradle.properties (AE2CraftPriorityのNeoForge 1.21.1版build.gradle群を
+    参考にしつつ、ModularRouters+JEI依存とMixin annotationProcessorを追加)
+  src/main/resources/META-INF/neoforge.mods.toml (旧mods.tomlは削除、[[mixins]] config宣言を追加)
+  src/main/resources/fluidrouters.mixins.json (compatibilityLevelをJAVA_17→JAVA_21に変更)
+
+注意点: template.applyは「対象フォルダに既存ファイルがある場合は上書きしない」という挙動のようで、
+git cloneで持ち込まれた旧Forge版のGradleファイル群が実際には一切更新されなかった(run/mods/への
+コンパニオンMod配置のみ実行された)。このため上記ファイル群は全て手動で新規作成し直した。
+Set-ContentのデフォルトエンコーディングがUTF-8 BOM付きになり、Groovy/TOMLパーサーがBOMを
+不正文字としてエラーにしたため、[System.IO.File]::WriteAllTextでBOM無しUTF-8として書き直して解消。
+
+依存バージョンはmc-moddevのdependency_searchModVersions/Modrinth APIで実在確認済み:
+  modularrouters_version=13.2.7 (Modrinth versionId wcfqOJTo、loaders:["neoforge"]、確認済み)
+  jei_version=19.43.0.394 (jei-1.21.1-neoforge-19.43.0.394.jarとしてテンプレート経由で既にrun/mods/に取得済み)
+
+初回build_run実行中(neoForge 21.1.169のNeoFormRuntimeによるMinecraft本体のダウンロード・
+decompileが進行中、Vineflowerでのdecompileは初回のみで数分~十数分かかる見込み、以降はキャッシュされる)。

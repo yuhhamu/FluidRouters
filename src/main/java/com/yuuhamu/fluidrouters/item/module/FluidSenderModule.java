@@ -4,9 +4,10 @@ import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule1;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
 import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.container.ModuleMenu;
+import me.desht.modularrouters.core.ModDataComponents;
 import me.desht.modularrouters.item.module.FluidModule1;
-import me.desht.modularrouters.logic.compiled.CompiledFluidModule1;
-import net.minecraft.nbt.CompoundTag;
+import me.desht.modularrouters.logic.compiled.CompiledFluidModule;
+import me.desht.modularrouters.logic.settings.TransferDirection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +26,7 @@ public class FluidSenderModule extends FluidModule1 {
     public FluidSenderModule() {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
-            FluidTransferUpgradeLogic.forceDirection(stack, FluidDirection.OUT);
+            FluidTransferUpgradeLogic.forceDirection(stack, TransferDirection.FROM_ROUTER);
             return new CompiledFluidTransferModule1(router, stack);
         });
     }
@@ -38,8 +39,9 @@ public class FluidSenderModule extends FluidModule1 {
     @Override
     public ItemStack getDefaultInstance() {
         ItemStack stack = super.getDefaultInstance();
-        CompoundTag tag = me.desht.modularrouters.util.ModuleHelper.validateNBTForWriting(stack);
-        tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) FluidDirection.OUT.ordinal());
+        CompiledFluidModule.FluidModuleSettings defaults = CompiledFluidModule.FluidModuleSettings.DEFAULT;
+        stack.set(ModDataComponents.FLUID_SETTINGS.get(), new CompiledFluidModule.FluidModuleSettings(
+                defaults.maxTransfer(), TransferDirection.FROM_ROUTER, defaults.forceEmpty(), defaults.regulateAbsolute()));
         return stack;
     }
 

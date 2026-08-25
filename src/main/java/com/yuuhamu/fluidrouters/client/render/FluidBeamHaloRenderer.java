@@ -9,9 +9,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -53,10 +53,7 @@ public class FluidBeamHaloRenderer {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) {
-            return;
-        }
+    public static void clientTick(ClientTickEvent.Pre event) {
         ACTIVE.removeIf(e -> {
             e.ticksLived++;
             return e.expired();
@@ -68,7 +65,7 @@ public class FluidBeamHaloRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) {
             return;
         }
-        Level level = ClientUtil.theClientWorld();
+        Level level = Minecraft.getInstance().level;
         if (level == null) {
             return;
         }
@@ -79,7 +76,7 @@ public class FluidBeamHaloRenderer {
         Vec3 projectedView = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         matrixStack.translate(-projectedView.x(), -projectedView.y(), -projectedView.z());
 
-        float partialTicks = event.getPartialTick();
+        float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         for (Entry e : ACTIVE) {
             renderHalo(buffer, matrixStack, e, partialTicks);
         }
@@ -104,12 +101,10 @@ public class FluidBeamHaloRenderer {
 
         VertexConsumer builder = buffer.getBuffer(FluidRenderTypes.HALO_LINE);
         ClientUtil.posF(builder, positionMatrix, e.start)
-                .color(r, g, b, alpha)
-                .normal(matrixStack.last().normal(), xn, yn, zn)
-                .endVertex();
+                .setColor(r, g, b, alpha)
+                .setNormal(xn, yn, zn);
         ClientUtil.posF(builder, positionMatrix, e.end)
-                .color(r, g, b, alpha)
-                .normal(matrixStack.last().normal(), xn, yn, zn)
-                .endVertex();
+                .setColor(r, g, b, alpha)
+                .setNormal(xn, yn, zn);
     }
 }

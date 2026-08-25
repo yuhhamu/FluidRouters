@@ -5,15 +5,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModCreativeTabs {
 
     public static final DeferredRegister<CreativeModeTab> REGISTRY =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, FluidRoutersMod.MODID);
 
-    public static final RegistryObject<CreativeModeTab> FLUID_ROUTERS_TAB = REGISTRY.register("fluid_routers_tab",
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> FLUID_ROUTERS_TAB = REGISTRY.register("fluid_routers_tab",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.fluidrouters"))
                     .icon(() -> new ItemStack(ModItems.FLUID_ROUTER.get()))
