@@ -104,20 +104,20 @@ known-issue #31で確認済みの通り、NeoForgeでは`mezz.jei:jei-<mcVersion
 
 ## 6. 検証チェックリスト(実装完了後)
 
-- [ ] `build_run`でコンパイル成功
-- [ ] サーバー起動確認(Mixin適用ログにInvalidInjectionException等が出ていないこと)
+- [x] `build_run`でコンパイル成功(2026-08-25、BUILD SUCCESSFUL確認済み。§10参照)
+- [ ] サーバー起動確認(Mixin適用ログにInvalidInjectionException等が出ていないこと)— 実機での確認が必要、PrismLauncherインスタンス`FluidRouters-NeoForge-1.21.1`セットアップ済み
 - [ ] FluidRouterの設置・GUI操作・タンク直接注入/汲出
 - [ ] 各モジュール(Puller/Sender Mk1〜3、Distributor、Void)の動作
 - [ ] Camouflage Upgrade(自己カモフラージュ防止Mixinの再検証を含む)
 - [ ] JEIドラッグ&ドロップでのフィルター設定
-- [ ] Router GUI内その場設定ショートカット(MFLocatorMixin/ModuleSettingsMessageMixin)
+- [ ] Router GUI内その場設定ショートカット(MFLocatorMixin/ModuleSettingsMessageMixin — 後者は§8.4/§10の通り削除済み、MFLocatorMixinのみで解消)
 - [ ] クロスディメンション転送(Sender Mk3)
 
 ## 7. 未解決の調査事項(次セッション以降に持ち越し)
 
-- ModularRouters NeoForge 1.21.1版の実際のjarを未入手・未解析(§3.4の事前検証フェーズで実施予定)。
-- NeoForgeの新Capability APIの正確なシグネチャ(1.21.1時点)は本書ではWeb検索の一次情報のみで未検証、実装時に公式ドキュメント/実jarで再確認する。
-- Target用テンプレート(templateId)をAE2CraftPriorityのNeoForge Targetと共有できるか、専用テンプレートが必要かは未確認。
+- ~~ModularRouters NeoForge 1.21.1版の実際のjarを未入手・未解析~~ → §8・§10で解消済み。
+- NeoForgeの新Capability APIの正確なシグネチャ(1.21.1時点)は本書ではWeb検索の一次情報のみで未検証、実装時に公式ドキュメント/実jarで再確認する。→ §8.5・§10で実測済み。
+- Target用テンプレート(templateId)をAE2CraftPriorityのNeoForge Targetと共有できるか、専用テンプレートが必要かは未確認。→ 実際に`ccde8380-ef8b-4fab-8e31-12ddf24e9669`を流用してTarget作成済み(§9)。
 
 ---
 
@@ -187,6 +187,9 @@ ModularRouters自身のモジュール設定保存方式もそれに合わせて
      このMFLocator#getRouter()の厳密型一致にあることがここで判明した。NeoForge移植と合わせて
      task #9もこのMixinの再設計で解消できる可能性が高い
 
+**→ §10.2の通り、最終的にこのMixin自体を削除する方針で解決した(MFLocatorMixinの修正で根本原因が
+解消されるため、ModuleSettingsMessage側への個別対応が不要になった)。**
+
 ### 8.5 ModularRouterBlockEntity - NBT/Capability APIの変更(javap実測)
 
 javapで確認した実際のシグネチャ:
@@ -232,3 +235,152 @@ Set-ContentのデフォルトエンコーディングがUTF-8 BOM付きになり
 
 初回build_run実行中(neoForge 21.1.169のNeoFormRuntimeによるMinecraft本体のダウンロード・
 decompileが進行中、Vineflowerでのdecompileは初回のみで数分~十数分かかる見込み、以降はキャッシュされる)。
+
+## 10. 移植完了・ビルド成功(2026-08-25)
+
+前回セッション(§8・§9)からの継続で、残る全レイヤー(item/module、logic/compiled、mixin、client/GUI、
+JEI連携)を実装し、`build_run`でBUILD SUCCESSFULを確認、git commit、PrismLauncherテストインスタンス
+セットアップまで完了した。§8の事前検証だけでは捕捉しきれなかった追加のAPI変更が多数あり、実際の
+javap検証とビルドの両方を通して初めて全容が判明した。以下に主要な発見を記録する(全て実jar/実ソース
+から確認した事実、推測は含まない)。
+
+### 10.1 ModularRouters内部設計は「Forgeの単純移植」ではなく相当の再設計を伴っていた
+
+§8時点の想定より広範囲でAPIが変わっていた。主なもの:
+
+- `FluidModule1.FluidDirection`(IN/OUT)→ `me.desht.modularrouters.logic.settings.TransferDirection`
+  (TO_ROUTER/FROM_ROUTER)。§8.5で発見済みだったが、影響範囲は`CompiledFluidModule`系全体に及ぶ。
+- `CompiledFluidModule1`/`CompiledFluidModule2`の2クラス分割 → `CompiledFluidModule`単一クラスに統合。
+  `getFluidDirection()`(`TransferDirection`を返す)、`getMaxTransfer()`、`isForceEmpty()`、
+  `isRegulateAbsolute()`を提供。設定値は`CompiledFluidModule.FluidModuleSettings`という
+  DataComponent用recordで保持(`maxTransfer/direction/forceEmpty/regulateAbsolute`の4フィールド)。
+- `TargetedModule`(クラス)→ `ITargetedModule`(インターフェース、`getTargets`/`setTargets`が
+  `static`メソッドとして提供される点に注意。`getMaxTargets()`は`public default`)。
+- `logic.filter.matchers.IItemMatcher` → `api.matching.IItemMatcher`に移動(ただし具象実装クラス
+  `FluidMatcher`自体は`logic.filter.matchers`パッケージに残留していることをjavapで確認済み。
+  「IItemMatcherだけ新パッケージに移動、実装クラスは旧パッケージのまま」という非対称な移動なので
+  推測でパッケージを揃えないこと)。
+- `ModuleHelper`ユーティリティクラスが完全に削除(NBTタグ操作ヘルパー自体が丸ごと不要になった)。
+- `me.desht.modularrouters.core.ModDataComponents`にFLUID_SETTINGS/DISTRIBUTOR_SETTINGS等の
+  DataComponentType定義が集約。`stack.getOrDefault(type, DEFAULT)`/`stack.set(type, value)`で読み書き。
+- `CompiledDistributorModule`基底クラスが`isPulling()`/`getDistributionStrategy()`
+  (`DistributorSettings`というDataComponent recordで裏付け、`DistributionStrategy`enumは
+  ROUND_ROBIN/RANDOM/NEAREST_FIRST/FURTHEST_FIRSTでFluidRouters独自enumと完全に同一)を提供する
+  ようになっており、FluidRouters側で独自に持っていた同名ロジックは丸ごと不要(削除して基底に委譲)。
+- `SenderModule2`のprotectedコンストラクタが`(Item.Properties, BiFunction<...>)`の2引数に変更
+  (旧: 1引数)。`ModItems.moduleProps()`(public static、`me.desht.modularrouters.core.ModItems`)
+  でItem.Propertiesを取得できる。
+- `ITargetedModule.getMaxTargets()`が`public default`のため、オーバーライドは`public`必須
+  (`protected`にすると「弱いアクセス権限」エラー)。同様に`ITargetedModule.isRangeLimited()`
+  (`public default boolean`)、`canOperateInDimension(ResourceKey<Level>)`
+  (`public default boolean`、デフォルトtrue)も同様。旧Forge版の`badDimension(ResourceLocation)`
+  というメソッド自体がNeoForge版には**存在しない**(全クラス・全インターフェースを横断的にgrepしても
+  ゼロ件)。同じ用途は`canOperateInDimension(ResourceKey<Level>)`(戻り値の意味が逆: badDimensionは
+  「ダメならtrue」、canOperateInDimensionは「使えるならtrue」)に置き換わっている。実例として
+  `SenderModule3.canOperateInDimension`はディメンションブラックリストに対する`!blacklist.test(...)`
+  を返す実装だった。
+- `BeamData`が直接コンストラクタ(旧: `duration, targetPos, color`のような単純な3引数)から
+  `BeamData.Builder`という別クラス経由のビルダーパターンに刷新。
+  `new BeamData.Builder(BlockPos src, BlockPos dest, int duration, int color)`
+  `.reversed(boolean)` `.withItemStack(ItemStack)` `.fade(boolean)` `.build()`という流れ。
+  旧`.reverseItems()`という後からの可変メソッドは存在しない(Builder段階でreversedを確定させる)。
+- `me.desht.modularrouters.client.ClientSetup` → `me.desht.modularrouters.client.ModularRoutersClient`
+  にクラス名ごと変更(`keybindConfigure`/`keybindModuleInfo`という`public static KeyMapping`
+  フィールドは変わらず存在)。
+- `me.desht.modularrouters.network.OpenGuiMessage` → `me.desht.modularrouters.network.messages.OpenGuiMessage`
+  にパッケージ移動(同様に`ModuleFilterMessage`も`network.messages`配下に移動)。
+  `NetworkHandler`(旧`PacketHandler`相当)は`register(RegisterPayloadHandlersEvent)`という
+  静的メソッドのみを持つシンプルなクラスになっており、送信はMod側もModularRouters側も一貫して
+  `net.neoforged.neoforge.network.PacketDistributor`の静的メソッド
+  (`sendToServer(payload, payload...)`/`sendToPlayer(...)`/`sendToPlayersTrackingChunk(...)`)経由。
+- `client.gui.module.AbstractModuleScreen`という旧クラス名は存在せず、実際は
+  `me.desht.modularrouters.client.gui.module.ModuleScreen`。`buildRegulationTextField()`は
+  **引数無し**(旧: `TextFieldManager`を受け取る想定だったが、`IntegerTextField`自体のコンストラクタも
+  `(Font, x, y, width, height, Range<Integer>)`に変わっており`TextFieldManager`という概念自体が
+  消滅している)。`DistributorModuleScreen`(`ModuleScreen`のサブクラス)も実在確認済み。
+
+### 10.2 `ModuleSettingsMessageMixin`は最終的に削除(§8.4で予告した通り)
+
+`MFLocatorMixin`の`self.routerPos` → `self.routerPos()`修正だけで、`ModuleSettingsMessage.handleData`が
+内部で呼ぶ`locator.getRouter(player.level())`のバグも連鎖的に解消されることをバイトコード解析で確認した
+(`ModuleSettingsMessage.handleData`が`MFLocator#getRouter`を直接呼んでいるため)。そのため
+`ModuleSettingsMessageMixin.java`は本体・`fluidrouters.mixins.json`の両方から削除して問題ない
+(§8.4で立てた「再設計」方針よりさらにシンプルな結論になった)。同様に`RouterTankFluidHandlerItem.java`も
+削除(`FluidRouterBlockEntity.getTank()`が既に`IFluidHandler`を実装しているタンク実体を返すため、
+自己参照用の別ラッパークラスが元々不要だった)。
+
+### 10.3 `build_run`実行で初めて判明した、javap検証だけでは拾いきれなかった破壊的変更群
+
+事前のjavap/CFR検証はModularRouters側のAPIには効果的だったが、**vanilla/NeoForge本体側**の
+細かいAPI変更(ModularRoutersが直接使っていないためjavap対象に含めていなかった箇所)は、
+実際に`compileJava`を走らせて初めて発覚した。今後の同種移植作業では「ModularRouters側だけでなく
+vanilla/NeoForge本体側のAPIも、使用箇所ごとに実際にビルドしてエラーから拾う」姿勢が必要。
+2回のビルド(1回目28件のコンパイルエラー→全修正→2回目BUILD SUCCESSFUL)で確定した変更点:
+
+- `net.neoforged.neoforge.fluids.capability.templates.FluidTank`の`writeToNBT`/`readFromNBT`が
+  `(HolderLookup.Provider, CompoundTag)`の2引数に変更(旧: `CompoundTag`のみの1引数)。
+  §3.3/§8.5で確認したBlockEntity本体のNBTメソッドと同じ「Provider引数追加」パターンが
+  FluidTank自身にも及んでいた。
+- `net.minecraft.resources.ResourceLocation`の`(String, String)`2引数コンストラクタが
+  **private**に変更(旧: `@Deprecated`だが呼び出し自体は可能だった)。呼び出し側は例外なく
+  `ResourceLocation.fromNamespaceAndPath(namespace, path)`への置き換えが必須(コンパイルエラーで
+  検出、警告では済まなくなっている)。
+- `net.minecraft.world.item.ItemStack.isSameItemSameTags(ItemStack, ItemStack)`が削除され、
+  `isSameItemSameComponents(ItemStack, ItemStack)`に置き換わっている(1.20.5以降のNBT→
+  DataComponent移行の一環)。
+- `net.minecraft.client.gui.screens.MenuScreens.register(...)`が**private**になり、
+  クライアントセットアップ内で直接呼び出せなくなった。代わりに
+  `net.neoforged.neoforge.client.event.RegisterMenuScreensEvent`(MODイベントバス)を購読し、
+  `event.register(menuType, screenConstructor)`で登録する方式に変更。
+- `com.mojang.blaze3d.vertex.VertexConsumer`の頂点API刷新: `.color(int,int,int,int)`→
+  `.setColor(int,int,int,int)`、`.normal(Matrix3f, float,float,float)`→
+  `.setNormal(float,float,float)`(Matrix3f引数無しの素の法線ベクトル版)、
+  `.endVertex()`は完全に削除(`addVertex(...)`呼び出し自体で頂点が確定するAPIに変更されており、
+  明示的なコミット呼び出しは不要になった)。
+- `net.neoforged.neoforge.client.event.RenderLevelStageEvent#getPartialTick()`の戻り値型が
+  `float`から`net.minecraft.client.DeltaTracker`に変更。`float`が必要な箇所では
+  `.getGameTimeDeltaPartialTick(true)`で取得する。
+- `me.desht.modularrouters.client.util.ClientUtil`に`theClientWorld()`のようなワールド取得
+  ヘルパーは存在しない(そもそも無かった、旧Forge版コードの側の誤り、または旧バージョンのMR API
+  という可能性がある)。`Minecraft.getInstance().level`を直接使えばよい。
+- 同様に`me.desht.modularrouters.client.util.GuiUtil`から`xlateAndSplit(String, Object...)`
+  ヘルパーが削除されている(現行の`GuiUtil`は`drawFrame(...)`のみを持つ極小クラスになっている)。
+  翻訳文字列の複数行分割が必要な箇所は`Component.translatable(key, args).getString()`を
+  自前で`"\n"`split する形に置き換える。
+- `net.minecraft.core.DefaultedRegistry<T>`(例: `BuiltInRegistries.FLUID`)に`getValue(ResourceLocation)`
+  というメソッドは無く、`Registry`インターフェース由来の`get(ResourceLocation)`を使う
+  (`getKey(T)`の逆引きに相当するメソッド名の対称性が取れていない点に注意)。
+- `me.desht.modularrouters.block.ModularRouterBlock`(FluidRouterBlockの直接の親)がオーバーライド
+  している`useWithoutItem`/`onRemove`/`getAnalogOutputSignal`/`getSignal`/`getDirectSignal`/
+  `neighborChanged`は全て`public`(vanillaの`Block`クラス自体は`protected`で宣言している
+  メソッド群だが、ModularRouterBlock側で`public`に強めているため、FluidRouterBlock側の
+  オーバーライドも`public`に合わせる必要がある。「protectedのまま」では「より弱いアクセス権限への
+  変更」としてコンパイルエラーになる)。
+- `me.desht.modularrouters.item.upgrade.UpgradeItem`を要求する`getUpgradeCount(UpgradeItem)`
+  に対し、DeferredRegisterで`DeferredHolder<Item, Item>`という素の`Item`型で登録していると
+  `.get()`が`Item`型を返してしまい引数として渡せない(コンパイルエラー)。該当アイテムの登録は
+  `DeferredHolder<Item, TankUpgrade>`のように具象型を型引数に明示する必要がある
+  (`DeferredRegister<Item>.register(String, Supplier<? extends I>)`の型推論を効かせるため)。
+
+### 10.4 最終状態
+
+- ビルド: `build_run`(targetId `fb716bbb-92ad-47a8-a57c-2d6ada319dea`)で **BUILD SUCCESSFUL**
+  (compileJava/processResources/jar/assembleまで全て成功、警告のみ3件・エラー0件)。
+- Git: ブランチ`neoforge/1.21.1`にコミット済み(50ファイル変更、コミットメッセージに
+  変更概要を記載)。
+- PrismLauncher: `project.generatePrismInstance`でインスタンス`FluidRouters-NeoForge-1.21.1`を
+  新規生成し、`project.setTargetPrismInstanceId`でTargetに紐付け、`project.syncPrismInstanceMods`で
+  直近成功ビルドのFluidRouters本体jar・ModularRouters(必須依存)・テンプレート同梱Mod
+  (Mekanism/AE2/JEI/JourneyMap等)を同期済み(未解決・非互換依存は0件)。実機起動・GUI操作等の
+  §6チェックリスト後半は、この文書の更新時点ではユーザー自身による実機確認待ち。
+- 未検証のまま残った項目(ビルドは通るが動作未確認、次回の実機テストで要確認):
+  - resource側(lang/models/textures/recipes)は今回一切手を入れていない
+    (Forge版からのコピーのままだが、ローダー非依存のJSON形式のため低リスクと判断し後回しにした)。
+  - JEIのゴーストイングリディエント処理(`FluidModuleGhostIngredientHandler`/
+    `FluidModuleGhostTarget`)はJEI NeoForge版の実jarでの`ITypedIngredient`/`IGhostIngredientHandler`
+    API検証をこのセッションでは行っていない(JEI jar未取得のため、コンパイルは通ったがAPI互換性は
+    未検証)。
+  - `@EventBusSubscriber`(`net.neoforged.fml.common.EventBusSubscriber`)の具体的な使用パターンは
+    姉妹プロジェクトAE2CraftPriorityでの使用実績が無く未検証のまま採用しているが、実際に
+    `BUILD SUCCESSFUL`になっていることからコンパイル・アノテーション処理レベルでは正しいことが
+    確認できた(実行時の登録動作自体は実機起動時に要確認)。
