@@ -1072,3 +1072,162 @@ FunctionalStorage/GuideME/JourneyMap/MouseTweaks/Titanium)が復活する"現象
 原因)でクライアント接続に失敗した。`D:\Program Files\PrismLauncher\instances\
 FluidRouters-NeoForge-1.21.1\minecraft\mods\`を直接確認し、該当7つのjarを
 `_disabled_companion_mods`サブフォルダへ再度退避することで解消した。
+
+## 17. 素手ドロップ不具合の根本原因判明と修正: loot_tableフォルダ名(MC1.21+)とDataComponent保存の欠落(2026-08-25)
+
+ユーザーから「素手で壊した時にドロップしません。ドロップの仕様は通常のブロックと違うので、
+本家ModularRoutersを参考にしてください」との報告があった。これは§16の適正ツール修正(採掘*速度*の
+問題)とは別系統の、ドロップ自体が一切発生しない不具合だった。javap/CFRデコンパイルとjar展開により、
+2つの独立した原因を特定・修正した。以下は全て実際のjar・実ソースから確認した事実であり、推測は含まない。
+
+### 17.1 原因1: loot_tableのフォルダ名がMC1.21+の命名規則に対応していなかった(ドロップ皆無の直接原因)
+
+FluidRoutersのNeoForge 1.21.1版loot tableは`data/fluidrouters/loot_tables/blocks/fluid_router.json`
+(複数形`loot_tables`、MC1.20.x以前の命名規則)に置かれていたが、MC1.21以降はvanillaの参照パスが
+単数形`loot_table`に変更されている。§16.2で確認済みだったブロックタグの`tags/blocks`→`tags/block`
+リネームと全く同じパターンの、もう一つの1.21+フォルダ名変更だった。
+
+ModularRouters本家の実jar(`modular-routers-13.2.7+mc1.21.1.jar`)を展開して確認したところ、
+`data/modularrouters/loot_table/blocks/modular_router.json`(単数形)に正しく配置されていた。
+FluidRouters側は誤った(存在しない)パスにファイルを置いていたため、vanillaのloot table
+参照は常に「該当なし」となり、`.requiresCorrectToolForDrops()`削除後もsurvives_explosion条件は
+満たしているにもかかわらず、**どんなツール・どんな状況で壊してもアイテムが一切ドロップしない**
+状態になっていた(§16の適正ツール修正はドロップの有無ではなく採掘*速度*ボーナスの対象ツールを
+制御するタグの話であり、この問題とは独立している)。
+
+### 17.2 原因2: モジュール/アップグレード/レッドストーン設定・タンク内容がドロップ時に保持されない設計になっていた
+
+原因1を修正しただけではvanillaのデフォルト動作(ブロック→対応アイテム1個をドロップ)にはなるが、
+本家ModularRoutersはそれ以上のことをしている。本家のloot table(`modular_router.json`)の内容を
+確認したところ、単純な`minecraft:item`エントリではなく、以下の2つの`functions`を持つ構成だった:
+
+```json
+{
+  "function": "minecraft:copy_name",
+  "source": "block_entity"
+},
+{
+  "function": "minecraft:copy_components",
+  "include": [
+    "modularrouters:saved_redstone",
+    "modularrouters:saved_modules",
+    "modularrouters:saved_upgrades"
+  ],
+  "source": "block_entity"
+}
+```
+
+`copy_components`は、破壊されたブロックエンティティが`collectImplicitComponents`
+(MC1.20.5以降のDataComponent方式によるアイテム受け渡しAPI)で公開しているDataComponentのうち、
+`include`で指定したものだけをドロップされたアイテムのDataComponentへコピーする機能。
+`me.desht.modularrouters.core.ModDataComponents`をjavapで確認し、`saved_redstone`
+(`REDSTONE_BEHAVIOUR`、enum codec)・`saved_modules`/`saved_upgrades`
+(`ItemContainerContents.CODEC`)の3つが`DeferredRegister.createDataComponents`経由で
+`persistent`かつ`networkSynchronized`として登録されていることを確認した。さらに
+`me.desht.modularrouters.block.tile.ModularRouterBlockEntity`が`collectImplicitComponents`/
+`applyImplicitComponents`をオーバーライドしてこれら3コンポーネントの読み書きを行っていることを
+javapのメソッド一覧で確認した。
+
+`FluidRouterBlockEntity`は`ModularRouterBlockEntity`を継承しているが、この2メソッドを
+オーバーライドしていなかった(継承元のロジックがそのまま有効なため、モジュール/アップグレード/
+レッドストーン設定自体は原因1の修正だけで自動的に保持されるようになる見込み)。ただし
+FluidRoutersが独自に持つ**タンク(液体)の内容**は、本家に対応するDataComponentが存在しないため、
+原因1の修正だけでは保持されない(壊すと中身が消える)ことが判明した。
+
+### 17.3 修正
+
+**(1) loot tableの配置修正**: `data/fluidrouters/loot_tables/blocks/fluid_router.json`
+(誤った複数形パス)を削除し、`data/fluidrouters/loot_table/blocks/fluid_router.json`
+(単数形、正しいパス)へ新規作成した。内容は本家と同じ`copy_name`+`copy_components`構成とし、
+`include`にFluidRouters独自の新規コンポーネント`fluidrouters:saved_tank`(後述(2))を追加した
+4コンポーネント構成にした:
+
+```json
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [{"condition": "minecraft:survives_explosion"}],
+      "entries": [{
+        "type": "minecraft:item",
+        "functions": [
+          {"function": "minecraft:copy_name", "source": "block_entity"},
+          {"function": "minecraft:copy_components", "include": [
+            "modularrouters:saved_redstone",
+            "modularrouters:saved_modules",
+            "modularrouters:saved_upgrades",
+            "fluidrouters:saved_tank"
+          ], "source": "block_entity"}
+        ],
+        "name": "fluidrouters:fluid_router"
+      }],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "fluidrouters:blocks/fluid_router"
+}
+```
+
+**(2) タンク内容保持用の新規DataComponentType追加**: 本家の`ModDataComponents`と同じ
+登録パターン(`DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, modid)`
+→ `registerComponentType(name, builder -> builder.persistent(codec).networkSynchronized(streamCodec))`)
+に倣い、`com.yuuhamu.fluidrouters.registry.ModDataComponents`を新規作成した。タンクの内容
+(液体の種類・量)と容量をまとめて`CompoundTag`として保持する構成とし、既存の`FluidTank`の
+`writeToNBT`/`readFromNBT`をそのまま流用できる`CompoundTag.CODEC`/`ByteBufCodecs.COMPOUND_TAG`を
+使用した(本家のような専用recordコーデックを新規に書く必要がなく、既存コードの改変が最小で済む)。
+
+`FluidRouterBlockEntity`に`collectImplicitComponents(DataComponentMap.Builder)`/
+`applyImplicitComponents(BlockEntity.DataComponentInput)`をオーバーライド追加し、
+それぞれ`super`呼び出し(継承元の`saved_redstone`/`saved_modules`/`saved_upgrades`処理を維持)の後に
+タンクのNBT(液体内容+容量)を`fluidrouters:saved_tank`コンポーネントとして読み書きする処理を追加した。
+
+`FluidRoutersMod.java`のコンストラクタに`ModDataComponents.REGISTRY.register(modEventBus);`を
+追加し、他の`DeferredRegister`(`ModBlocks`/`ModItems`/`ModBlockEntities`等)と同じパターンで
+MODイベントバスへ登録した。
+
+**ビルド時に発覚した追加の問題**: 初回ビルドで`FluidRouterBlockEntity.java`に
+`package BlockEntity does not exist`というコンパイルエラーが発生した。
+`applyImplicitComponents`の引数型`BlockEntity.DataComponentInput`は`BlockEntity`自身の
+staticネストインターフェースだが、既存importには`BlockEntityType`のみがあり`BlockEntity`本体の
+importが欠落していたため。`import net.minecraft.world.level.block.entity.BlockEntity;`を追加して解消。
+
+修正後、`build_run`(targetId `fb716bbb-92ad-47a8-a57c-2d6ada319dea`)でBUILD SUCCESSFUL確認済み。
+`instance_stop`は不要(既存DEVRUNサーバープロセスへ`project_launchServerAndAutoJoin`が反映されない
+問題は§12.3で確認済みのため、`project_launchServerAndAutoJoin`実行前に明示的な再起動が必要な点は
+今回も踏襲したが、実際にはサーバー再起動を経て新しいjarが読み込まれていることをMod Listログで
+確認)、`project_launchServerAndAutoJoin`でサーバー再起動・クライアント再接続を実施し、`JOINED`を
+実機で確認済み。実機での最終的な動作確認(素手・各種ツールでの破壊時にアイテムがドロップし、
+かつモジュール/アップグレード/レッドストーン設定・タンク内容が保持されるか)はユーザー待ち。
+
+### 17.4 デバッグ時に遭遇した副次的な既知問題: 起動を助けるPrismLauncherプロセスが停止済み判定でも実際には旧インスタンスロックを保持し続けるケース
+
+このセッションの実機検証中、`project_launchServerAndAutoJoin`を複数回呼び出しても
+`CLIENT_JOIN_TIMEOUT`が繰り返し発生し(1回目はcompanionMod復元による`Incompatible client`、
+2回目・3回目はエラーメッセージも無く単純にタイムアウト)、`project_checkPrismInstanceStatus`は
+`alive:false`を返すため「クライアントは起動していない」と見えるにもかかわらず、実機ログ
+(`minecraft/logs/latest.log`)が全く更新されないという矛盾した状態に遭遇した。
+
+Windows側のプロセス一覧(`Get-Process`)を直接確認したところ、`project_checkPrismInstanceStatus`が
+追跡しているpid(このツール呼び出しの都度、新しいpidを報告していた)とは別に、**約8分前に開始された
+別のprismlauncher.exe+javaw.exeプロセスペア**が実際にはまだ生存しており、これがPrismLauncher
+インスタンスのロックファイルを保持し続けていたため、以降の新規launch呼び出しは(呼び出し自体は
+成功扱いになるものの)実質的に無効化されていたと考えられる。`Stop-Process -Force`でこの古い
+プロセスペアを直接終了させたところ、次の`project_launchServerAndAutoJoin`呼び出しで初めて正常に
+`JOINED`まで到達した。
+
+**教訓**: `project_checkPrismInstanceStatus`の`tracked`/`alive`はmc-moddevの起動ヘルパー自身が
+起動・追跡したプロセスに関する情報であり、**同じインスタンスに対して起動ヘルパーの管理外で
+生き残っている別プロセスの存在までは保証しない**(ツール自身の説明文にある「ヘルパーが自分自身で
+起動したプロセスのみを対象にする」という注記の実例)。`CLIENT_JOIN_TIMEOUT`がエラーメッセージも
+無く繰り返し発生し、かつクライアント側ログファイルの更新日時が全く進んでいない場合は、
+`Get-Process -Name javaw,prismlauncher`でOS上の実プロセス一覧を直接確認し、mc-moddevの追跡pidと
+無関係な古いプロセスが残っていないか疑うべきである。
+
+## 18. 進行中セッションの継続についての注意(このドキュメント運用上のメモ)
+
+§17までの内容は複数セッションにまたがる継続的な調査・実装記録である。次セッション以降で本ドキュメントを
+更新する際は、`Projects.project_write`は対象パスの内容を**全体上書き**する(差分パッチではない)ため、
+必ず直前に`project_read`で最新の全文を取得し、その全文に新セクションを追記した完全な内容を
+書き戻すこと。空文字列やプレースホルダで誤って上書きした場合は、直後にこの手順(read→追記→write)で
+即座に復旧すること。

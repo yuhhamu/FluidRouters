@@ -4,16 +4,19 @@ import com.yuuhamu.fluidrouters.config.FluidRoutersConfig;
 import com.yuuhamu.fluidrouters.menu.FluidRouterMenu;
 import com.yuuhamu.fluidrouters.network.FluidRouterTankSyncMessage;
 import com.yuuhamu.fluidrouters.registry.ModBlockEntities;
+import com.yuuhamu.fluidrouters.registry.ModDataComponents;
 import com.yuuhamu.fluidrouters.registry.ModItems;
 import me.desht.modularrouters.block.tile.ModularRouterBlockEntity;
 import me.desht.modularrouters.logic.settings.TransferDirection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -153,6 +156,31 @@ public class FluidRouterBlockEntity extends ModularRouterBlockEntity {
         }
         if (tag.contains(NBT_TANK_CAPACITY)) {
             tank.setCapacity(tag.getInt(NBT_TANK_CAPACITY));
+        }
+    }
+
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
+        super.collectImplicitComponents(builder);
+        if (level != null) {
+            CompoundTag tag = tank.writeToNBT(level.registryAccess(), new CompoundTag());
+            tag.putInt(NBT_TANK_CAPACITY, tank.getCapacity());
+            builder.set(ModDataComponents.SAVED_TANK.get(), tag);
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(BlockEntity.DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        if (level == null) {
+            return;
+        }
+        CompoundTag tag = input.get(ModDataComponents.SAVED_TANK.get());
+        if (tag != null) {
+            tank.readFromNBT(level.registryAccess(), tag);
+            if (tag.contains(NBT_TANK_CAPACITY)) {
+                tank.setCapacity(tag.getInt(NBT_TANK_CAPACITY));
+            }
         }
     }
 }

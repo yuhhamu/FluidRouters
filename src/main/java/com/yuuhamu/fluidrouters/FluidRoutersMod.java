@@ -4,6 +4,7 @@ import com.yuuhamu.fluidrouters.config.FluidRoutersConfig;
 import com.yuuhamu.fluidrouters.registry.ModBlockEntities;
 import com.yuuhamu.fluidrouters.registry.ModBlocks;
 import com.yuuhamu.fluidrouters.registry.ModCreativeTabs;
+import com.yuuhamu.fluidrouters.registry.ModDataComponents;
 import com.yuuhamu.fluidrouters.registry.ModItems;
 import com.yuuhamu.fluidrouters.registry.ModMenuTypes;
 import com.yuuhamu.fluidrouters.network.PacketHandler;
@@ -24,6 +25,7 @@ public class FluidRoutersMod {
         ModBlockEntities.REGISTRY.register(modEventBus);
         ModMenuTypes.REGISTRY.register(modEventBus);
         ModCreativeTabs.REGISTRY.register(modEventBus);
+        ModDataComponents.REGISTRY.register(modEventBus);
 
         PacketHandler.register(modEventBus);
         modEventBus.addListener(FluidRoutersMod::registerCapabilities);
