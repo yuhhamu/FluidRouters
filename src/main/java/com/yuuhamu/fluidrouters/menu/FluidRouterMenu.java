@@ -68,7 +68,7 @@ public class FluidRouterMenu extends AbstractContainerMenu {
     }
 
     private static FluidRouterBlockEntity resolveBlockEntity(Inventory invPlayer, BlockPos pos) {
-        BlockEntity be = invPlayer.player.level().getBlockEntity(pos);
+        BlockEntity be = invPlayer.player.level.getBlockEntity(pos);
         if (be instanceof FluidRouterBlockEntity fluidRouter) {
             return fluidRouter;
         }

@@ -40,7 +40,7 @@ public class FluidRouterSettingsMessage {
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
-            Level w = ctx.get().getSender() == null ? ClientUtil.theClientWorld() : ctx.get().getSender().level();
+            Level w = ctx.get().getSender() == null ? ClientUtil.theClientWorld() : ctx.get().getSender().level;
             if (w.getBlockEntity(pos) instanceof FluidRouterBlockEntity router) {
                 router.setRedstoneBehaviour(redstoneBehaviour);
                 router.setEcoMode(ecoMode);

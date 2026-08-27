@@ -57,6 +57,25 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 - **Mixin互換レベル**: FluidRouters独自の5 Mixin(`MFLocatorMixin`/`CamouflageUpgradeMixin`/`CamouflageableBlockMixin`/`ModuleSettingsMessageMixin`/`BeamLineThicknessMixin`)は1.20.1版で`compatibilityLevel: JAVA_17`を使用している。Forge 43.5.x(1.19.2)が同梱するMixinライブラリの実バージョン・JAVA_17対応可否は一次資料で確認できていない。ModularRouters自体はMixinを使用しないため実機以外での確認手段がなく、**`build_run`成功後の実機起動テスト(Prismインスタンス起動+ログ確認)で最終確認する**。Mixinが発火しない場合はコンパイル自体は通ってもクラッシュ・機能欠落として顕在化するため、起動テスト時にMixin適用ログ(デバッグログ運用ポリシーに従い各Mixinに`LOGGER.info`を仕込み済み)を必ず確認すること。
 
+### 2.7 実ビルドで判明したバニラMinecraft/Forge API差分(2026-08-27、初回build_run失敗の解析結果)
+
+2.1節で確認した「ModularRouters自体の45クラスは1.19.2/1.20.1間で完全1:1」という前提は正しかったが、**FluidRouters独自コードが依存するバニラMinecraft/Forge側API**(ModularRoutersを経由しない、直接importしている側)には1.19.2/1.20.1間で複数の破壊的変更があり、初回`build_run`(buildId `370a25bd-1e33-4bce-943e-a9d8bf764004`)で20件のコンパイルエラーとして顕在化した。javap/デコンパイラが実機で利用不能だったため、実jarから`.class`を抽出し`strings`コマンドでコンスタントプールを直接読む手法(バイトコード・フォレンジック)で1.19.2側の正確なシグネチャを確認し、以下のとおり修正した。
+
+1. **`GuiGraphics` → `PoseStack`直描画への回帰**: 1.20.1で導入された統合レンダリングコンテキスト`net.minecraft.client.gui.GuiGraphics`は1.19.2に存在しない。1.19.2では`Screen`/`AbstractContainerScreen`/`AbstractWidget`はいずれも`com.mojang.blaze3d.vertex.PoseStack`を直接受け取る旧来の描画方式(`GuiComponent`の静的メソッド`blit`/`fill`等を経由)を使う。影響ファイル: `FluidRouterScreen.java`、`TexturedButton.java`、`FluidDistributorModuleScreen.java`、`FluidFilterSlotRenderer.java`、`FluidRouterFluidModuleScreen.java`(いずれも修正済み)。
+   - `AbstractWidget`のレンダリングオーバーライドメソッド名は1.19.2で`renderButton(PoseStack, int, int, float)`(1.19.4で`renderWidget(GuiGraphics, ...)`に改名)。
+   - `AbstractWidget.x`/`.y`は1.19.2では直接publicフィールド(`getX()`/`getY()`アクセサはまだ無い)。
+   - `graphics.drawString(...)` → `font.draw(poseStack, ...)`、`graphics.blit(TEXTURE, ...)` → `RenderSystem.setShaderTexture(0, TEXTURE); blit(poseStack, ...)`、`graphics.fill(...)` → `fill(poseStack, ...)`、`graphics.renderComponentTooltip(...)` → `renderComponentTooltip(poseStack, ...)`、単一Componentの`guiGraphics.renderTooltip(font, comp, x, y)` → `renderTooltip(poseStack, comp, x, y)`(Screen継承メソッド、内部で自身の`font`フィールドを使う)。
+   - `TextureAtlasSprite`を渡す`blit`オーバーロード(`GuiComponent.blit(PoseStack, x, y, blitOffset, w, h, TextureAtlasSprite)`)は1.19.2側では**テクスチャの自動バインドを行わない**(1.20.1の`GuiGraphics`版は自動バインドする)。呼び出し前に明示的に`RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS)`を呼ぶ必要があり、`FluidFilterSlotRenderer.java`にこの1行を追加した。
+2. **`Matrix4f`のパッケージ移動**: 1.20.1の`org.joml.Matrix4f`(Mojangが行ったJOML数学ライブラリ移行後)は1.19.2にはまだ無く、1.19.2では`com.mojang.math.Matrix4f`を使う。`matrixStack.last().pose()`の戻り値型・`ClientUtil.posF(VertexConsumer, Matrix4f, Vec3)`のシグネチャ自体は変わらないため、import文1行の差し替えのみで済んだ(`FluidBeamHaloRenderer.java`)。
+3. **`MapColor` → `MaterialColor`のリネーム**: 1.20.1の`net.minecraft.world.level.material.MapColor`は1.19.2では`MaterialColor`という名前で存在する。`BlockBehaviour.Properties`側のビルダーメソッド名も`.mapColor(MapColor.X)`ではなく`.color(MaterialColor.X)`(Forge公式Javadoc `1.18.2`版で確認、1.19.2でも同一)。`ModBlocks.java`のimportとビルダー呼び出しを両方修正した。
+4. **`ModelEvent.ModifyBakingResult` → `ModelEvent.BakingCompleted`**: 1.20.1の`net.minecraftforge.client.event.ModelEvent.ModifyBakingResult`イベントは1.19.2に存在しない。1.19.2時点での等価イベントは`ModelEvent.BakingCompleted`で、こちらも`Map<ModelResourceLocation, BakedModel> getModels()`を返す可変Mapを公開しており(ModularRoutersの実jar内`ModelBakeEventHandler.class`のバイトコードで確認)、内部ロジック(`event.getModels().get(loc)`/`.put(loc, ...)`)は無変更で流用できた。`ClientModEvents.java`のイベント型のみ差し替えた。
+5. **`CreativeModeTab`登録方式の刷新前パターンへの回帰**: 1.20.1で使われる`DeferredRegister<CreativeModeTab>` + `Registries.CREATIVE_MODE_TAB` + `CreativeModeTab.builder().displayItems(...)`という登録方式(1.19.4以降)は1.19.2に存在しない(`net.minecraft.core.registries.Registries`自体が無い)。1.19.2では`new CreativeModeTab(int index, String label) { @Override public ItemStack makeIcon() {...} }`という匿名サブクラスをstatic finalフィールドとして直接生成する旧パターンを使う。アイテムのタブ所属は各アイテムの`Item.Properties().tab(instance)`で個別指定する。
+   - `ModCreativeTabs.java`を全面書き換え。`REGISTRY`/`RegistryObject`は撤廃し、`FLUID_ROUTERS_TAB`を`CreativeModeTab`型のstatic finalフィールドとして直接定義。翻訳キーは既存の`lang/en_us.json`・`lang/ja_jp.json`に既にある`itemGroup.fluidrouters`と一致させるため、コンストラクタの`label`引数には`"fluidrouters"`を渡した(1.19.2の`CreativeModeTab`は`"itemGroup." + label`を自動的に翻訳キーとして使う仕様のため)。
+   - `FluidRoutersMod.java`から`ModCreativeTabs.REGISTRY.register(modEventBus)`呼び出しと対応するimportを削除(1.19.2側にDeferredRegisterが存在しないため)。
+   - **既知の挙動差異(意図的に許容、ワークアラウンド未実施)**: `ModItems.java`内、`FLUID_ROUTER`(BlockItem)以外の10アイテム(`FLUID_PULLER_MODULE`/`FLUID_SENDER_MODULE`/`FLUID_PULLER_MODULE_2`/`FLUID_SENDER_MODULE_2`/`FLUID_SENDER_MODULE_3`/`FLUID_DISTRIBUTOR_MODULE`/`TANK_UPGRADE`/`BALANCER_AUGMENT`/`FLUID_VOID_MODULE`)はModularRouters側基底クラス(`FluidModule1`/`FluidModule2`/`VoidModule`/`UpgradeItem`/`AugmentItem`/`SenderModule2`)の引数無しコンストラクタ経由でインスタンス化されており、これら基底クラスはMR自身の`ModItems.defaultProps()`を内部で使ってコンストラクタ内で`Item.Properties`を確定させてしまうため、外部から`.tab(...)`を注入できる公開コンストラクタが存在しない(実jar内`FluidModule1.class`のバイトコードで確認)。リフレクション等の脆弱な回避策は本プロジェクトの方針(プレーンJava解決を優先しMixin/リフレクションの多用を避ける)に反するため採用せず、**この10アイテムは1.19.2版では独自の「Fluid Routers」タブではなくModularRouters自身のクリエイティブタブに表示される**という1.19.2固有の仕様差異として受け入れる。`FLUID_ROUTER`(ブロックアイテム)のみ独自タブに明示登録した。
+
+これにより、当初想定していた「Javaソース45ファイルは無変更でそのまま使える」という前提はModularRouters側APIに関しては成立したが、**FluidRouters独自コードが直接参照するバニラMinecraft/Forgeクライアント側APIについては1.19.2向けの修正が必要**という結論に修正する(影響ファイル計9件: 上記1〜5の合計)。
+
 ## 3. 移植手順(実施記録)
 
 1. `Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.19.2`へ、既存リポジトリ(`https://github.com/yuhhamu/FluidRouters.git`)を新規clone。
@@ -64,13 +83,32 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 3. `gradle.properties`: `minecraft_version`/`minecraft_version_range`/`forge_version`/`forge_version_range`/`loader_version_range`/`mapping_version`/`modularrouters_version`/`jei_version`/`mekanism_version`を1.19.2向けに更新(`mod_version`はバージョン番号ごとに独立カウントするポリシーに従い`0.1.0`のまま)。
 4. `src/main/resources/META-INF/mods.toml`: ModularRouters依存の`versionRange`を`[10.2,)`に更新。
 5. `build.gradle`: バージョン更新なし(2.2節参照)。依存関係コメントの日付・根拠のみ1.19.2向けに更新。
-6. Javaソース45ファイルはコピーしたまま無変更(2.1節参照)。ビルドで初めて顕在化する差分があれば本節に追記する。
+6. Javaソース45ファイル(ModularRouters側API依存部分)はコピーしたまま無変更(2.1節参照)。ただしFluidRouters独自コードが直接参照するバニラMinecraft/Forge API側で9ファイルに差分が判明し、2.7節のとおり修正した。
 7. README.md/CURSEFORGE.md/DEVELOPMENT.mdのバージョン表記(Minecraft/Forgeバージョン、依存Modバージョン、ビルド手順のパス)を1.19.2向けに更新。
 8. mc-moddev側: `toolchain.registerMcVersion`(1.19.2)、`toolchain.registerLoaderVersion`(FORGE 1.19.2 43.5.0 recommended / 43.5.2 latest)、`project.addTarget`(FORGE, 1.19.2)、`project.setTargetSourcePath`、`project.setTargetGitBranch`、`dependency.add`(ModularRouters、Target固有)を実施。
 
 ## 4. ビルド・起動確認の結果
 
-(build_run・Prismインスタンス起動の結果をここに追記する)
+### 4.1 build_run結果
+
+- 1回目(`370a25bd-1e33-4bce-943e-a9d8bf764004`、2026-08-27 20:44〜20:47、約3分21秒): FAILED。2.7節の1〜5(GuiGraphics/PoseStack、Matrix4f、MapColor/MaterialColor、ModelEvent、CreativeModeTab)に起因する20件のコンパイルエラー。
+- 2回目(`d638741f-213f-4f5d-bb6c-d0d27510d3eb`、2026-08-27 21:10、6秒): FAILED。1回目の修正で新たに顕在化した13件のコンパイルエラー(下記4.2節)。
+- 3回目(`abb82254-2962-480e-9db7-c351f57e4e8d`、2026-08-27 21:16〜21:16、約28秒): **SUCCESS**。
+
+### 4.2 2回目のbuild_runで新たに顕在化した差分(2026-08-27)
+
+1回目の修正が适用されたことで、それまで隠れていた別のバニラAPI差分・ModularRouters側API差分がコンパイラに到達し、以下6種13件のエラーとして顕在化した。
+
+1. **`BlockBehaviour.Properties.of()`引数無し呼び出しが1.19.2に存在しない**: 1.20.1は`Material`廃止後で`of()`が引数無しだが、1.19.2は`of(Material)`系オーバーロードのみ。`ModBlocks.java`で`BlockBehaviour.Properties.of(Material.METAL)`に修正(`Material`のimportを追加)。
+2. **`Entity.level`はフィールドであり`level()`メソッドではない**: 1.20.1で`Entity.level`フィールドが`level()`アクセサメソッドに変更される前段階が1.19.2。`FluidRouterMenu.java`(`invPlayer.player.level`)、`FluidRouterSettingsMessage.java`・`FluidRouterTankSyncMessage.java`(`ctx.get().getSender().level`)の計3箇所を`.level()`→`.level`(フィールドアクセス)に修正。
+3. **ModularRouters側`ModuleHelper.validateNBTForWriting(ItemStack)`は1.19.2に存在しない**: 実jar内のデコンパイル済みソース(`Z:\Claude\Tools\tmp_mrdecomp_1192\decompiled\me\desht\modularrouters\util\ModuleHelper.java`)で確認したところ、1.19.2版は`validateNBT(ItemStack)`のみを公開しており、`validateNBTForWriting`という別名メソッドは存在しない(1.20.1側で追加された可能性がある)。`FluidPullerModule.java`/`FluidPullerModule2.java`/`FluidSenderModule.java`/`FluidSenderModule2.java`/`FluidSenderModule3.java`/`FluidTransferUpgradeLogic.java`(2箇所)/`ModuleSettingsMessageMixin.java`の計7箇所を`validateNBT`に置換。**2.1節で「ModularRouters 45クラスは1:1」と評価した際はクラス名レベルの一致のみを確認しており、個々のメソッドシグネチャまでは未検証だったことが実際にコンパイルエラーとして顕在化した一例**(2.1節末尾に記載していた懸念どおり)。
+4. **JEI `IGhostIngredientHandler`のAPI形状が1.19.2(JEI 11.39.0.1068)では旧世代**: 1.20.1側で使われる`getTargetsTyped(S, ITypedIngredient<I>, boolean)`という型付き変種は1.19.2時点のJEI APIにはまだ存在せず、抽象メソッドは`getTargets(S, I, boolean)`(生の`I`型引数)のみ。コンパイラの診断メッセージ自体が要求シグネチャ`<I> List<Target<I>> getTargets(T, I, boolean)`を明示していたため、これに基づき`FluidModuleGhostIngredientHandler.java`の`getTargetsTyped`を`getTargets`に改名し、`ITypedIngredient<I>`引数を生の`I ingredient`に変更(元々ingredient引数の中身は未使用だったため、ロジック変更は不要)。
+
+3回目の`build_run`はエラー無く成功し、`compileJava`を含む全タスクが完了した。
+
+### 4.3 Prismインスタンス起動確認
+
+(project_generatePrismInstance・project_launchPrismInstance・診断ログ確認の結果をここに追記する)
 
 ## 5. 参照資料
 
@@ -79,3 +117,4 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 - [MinecraftForge/MinecraftForge — 1.19.xブランチ mdk/build.gradle](https://github.com/MinecraftForge/MinecraftForge/blob/1.19.x/mdk/build.gradle)
 - [MinecraftForge/MinecraftForge — 1.19.xブランチ ForgeCapabilities.java](https://github.com/MinecraftForge/MinecraftForge/blob/1.19.x/src/main/java/net/minecraftforge/common/capabilities/ForgeCapabilities.java)
 - [maven.blamejared.com — jei-1.19.2-forge](https://maven.blamejared.com/mezz/jei/jei-1.19.2-forge/maven-metadata.xml)
+- [BlockBehaviour.Properties (forge 1.18.2-40.2.1) — .color(MaterialColor)確認用](https://nekoyue.github.io/ForgeJavaDocs-NG/javadoc/1.18.2/net/minecraft/world/level/block/state/BlockBehaviour.Properties.html)

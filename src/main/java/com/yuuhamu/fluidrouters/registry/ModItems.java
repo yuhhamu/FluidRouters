@@ -22,7 +22,7 @@ public class ModItems {
             DeferredRegister.create(ForgeRegistries.ITEMS, FluidRoutersMod.MODID);
 
     public static final RegistryObject<Item> FLUID_ROUTER = REGISTRY.register("fluid_router",
-            () -> new BlockItem(ModBlocks.FLUID_ROUTER.get(), new Item.Properties()));
+            () -> new BlockItem(ModBlocks.FLUID_ROUTER.get(), new Item.Properties().tab(ModCreativeTabs.FLUID_ROUTERS_TAB)));
 
     public static final RegistryObject<Item> FLUID_PULLER_MODULE = REGISTRY.register("fluid_puller_module",
             FluidPullerModule::new);

@@ -4,7 +4,7 @@ import me.desht.modularrouters.client.gui.widgets.textfield.IntegerTextField;
 import me.desht.modularrouters.client.gui.widgets.textfield.TextFieldManager;
 import me.desht.modularrouters.client.gui.module.AbstractModuleScreen;
 import me.desht.modularrouters.container.ModuleMenu;
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.apache.commons.lang3.Range;
@@ -35,19 +35,19 @@ public class FluidRouterFluidModuleScreen extends AbstractModuleScreen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        FluidFilterSlotRenderer.renderFluidOverlays(guiGraphics, leftPos, topPos, getMenu());
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        super.render(poseStack, mouseX, mouseY, partialTick);
+        FluidFilterSlotRenderer.renderFluidOverlays(poseStack, leftPos, topPos, getMenu());
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    protected void renderTooltip(PoseStack poseStack, int mouseX, int mouseY) {
         Optional<Component> fluidName = FluidFilterSlotRenderer.getFluidTooltipName(this.hoveredSlot);
         if (fluidName.isPresent() && this.menu.getCarried().isEmpty()) {
-            guiGraphics.renderTooltip(this.font, fluidName.get(), mouseX, mouseY);
+            renderTooltip(poseStack, fluidName.get(), mouseX, mouseY);
             return;
         }
-        super.renderTooltip(guiGraphics, mouseX, mouseY);
+        super.renderTooltip(poseStack, mouseX, mouseY);
     }
 
     @Override

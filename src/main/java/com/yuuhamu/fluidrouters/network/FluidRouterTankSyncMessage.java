@@ -31,7 +31,7 @@ public class FluidRouterTankSyncMessage {
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
-            Level w = ctx.get().getSender() == null ? ClientUtil.theClientWorld() : ctx.get().getSender().level();
+            Level w = ctx.get().getSender() == null ? ClientUtil.theClientWorld() : ctx.get().getSender().level;
             if (w != null && w.getBlockEntity(pos) instanceof FluidRouterBlockEntity router && tankNbt != null) {
                 router.getTank().readFromNBT(tankNbt);
                 if (tankNbt.contains(FluidRouterBlockEntity.NBT_TANK_CAPACITY)) {

@@ -77,14 +77,14 @@ public final class FluidTransferUpgradeLogic {
     }
 
     public static void ensureDirection(ItemStack stack, FluidModule1.FluidDirection dir) {
-        CompoundTag tag = ModuleHelper.validateNBTForWriting(stack);
+        CompoundTag tag = ModuleHelper.validateNBT(stack);
         if (!tag.contains(CompiledFluidModule1.NBT_FLUID_DIRECTION)) {
             tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) dir.ordinal());
         }
     }
 
     public static void forceDirection(ItemStack stack, FluidModule1.FluidDirection dir) {
-        CompoundTag tag = ModuleHelper.validateNBTForWriting(stack);
+        CompoundTag tag = ModuleHelper.validateNBT(stack);
         tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) dir.ordinal());
     }
 

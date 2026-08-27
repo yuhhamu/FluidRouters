@@ -15,8 +15,8 @@ import me.desht.modularrouters.item.module.ModuleItem;
 import me.desht.modularrouters.network.OpenGuiMessage;
 import me.desht.modularrouters.util.MFLocator;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -85,41 +85,42 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
     }
 
     @Override
-    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, this.title, this.imageWidth / 2 - font.width(this.title) / 2, LABEL_YPOS, 0xFF404040, false);
-        graphics.drawString(font, Component.translatable("modularrouters.guiText.label.buffer"),
-                8, TANK_LABEL_YPOS, 0xFF404040, false);
-        graphics.drawString(font, Component.translatable("modularrouters.guiText.label.upgrades"),
-                FluidRouterMenu.UPGRADE_XPOS, UPGRADES_LABEL_YPOS, 0xFF404040, false);
-        graphics.drawString(font, Component.translatable("modularrouters.guiText.label.modules"),
-                FluidRouterMenu.MODULE_XPOS, MODULE_LABEL_YPOS, 0xFF404040, false);
-        graphics.drawString(font, Component.translatable("container.inventory"),
-                8, this.inventoryLabelY, 0xFF404040, false);
+    protected void renderLabels(PoseStack poseStack, int mouseX, int mouseY) {
+        font.draw(poseStack, this.title, this.imageWidth / 2 - font.width(this.title) / 2, LABEL_YPOS, 0xFF404040);
+        font.draw(poseStack, Component.translatable("modularrouters.guiText.label.buffer"),
+                8, TANK_LABEL_YPOS, 0xFF404040);
+        font.draw(poseStack, Component.translatable("modularrouters.guiText.label.upgrades"),
+                FluidRouterMenu.UPGRADE_XPOS, UPGRADES_LABEL_YPOS, 0xFF404040);
+        font.draw(poseStack, Component.translatable("modularrouters.guiText.label.modules"),
+                FluidRouterMenu.MODULE_XPOS, MODULE_LABEL_YPOS, 0xFF404040);
+        font.draw(poseStack, Component.translatable("container.inventory"),
+                8, this.inventoryLabelY, 0xFF404040);
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+    protected void renderBg(PoseStack poseStack, float partialTick, int mouseX, int mouseY) {
+        RenderSystem.setShaderTexture(0, TEXTURE);
+        blit(poseStack, leftPos, topPos, 0, 0, imageWidth, imageHeight);
 
-        renderTankGauge(graphics);
+        renderTankGauge(poseStack);
 
         ModularRouterBlockEntity router = menu.getRouter();
         if (router.getEnergyCapacity() > 0) {
             int capacity = router.getEnergyCapacity();
             int stored = router.getEnergyStorage().getEnergyStored();
             int fillWidth = capacity == 0 ? 0 : (int) ((long) stored * ENERGY_WIDTH / capacity);
-            graphics.fill(leftPos + ENERGY_X, topPos + ENERGY_Y,
+            fill(poseStack, leftPos + ENERGY_X, topPos + ENERGY_Y,
                     leftPos + ENERGY_X + ENERGY_WIDTH, topPos + ENERGY_Y + ENERGY_HEIGHT, 0xFF555555);
-            graphics.fill(leftPos + ENERGY_X, topPos + ENERGY_Y,
+            fill(poseStack, leftPos + ENERGY_X, topPos + ENERGY_Y,
                     leftPos + ENERGY_X + fillWidth, topPos + ENERGY_Y + ENERGY_HEIGHT, 0xFFDD2200);
         }
     }
 
-    private void renderTankGauge(GuiGraphics graphics) {
+    private void renderTankGauge(PoseStack poseStack) {
         int x = leftPos + FluidRouterMenu.TANK_XPOS;
         int y = topPos + FluidRouterMenu.TANK_YPOS;
 
-        graphics.fill(x, y, x + TANK_WIDTH, y + TANK_HEIGHT, TANK_BG_COLOR);
+        fill(poseStack, x, y, x + TANK_WIDTH, y + TANK_HEIGHT, TANK_BG_COLOR);
 
         FluidStack fluidStack = menu.getRouter().getTank().getFluid();
         if (fluidStack.isEmpty()) {
@@ -140,7 +141,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
         float blue = (tint & 0xFF) / 255f;
 
         RenderSystem.setShaderColor(red, green, blue, 1f);
-        graphics.blit(x, y, 0, TANK_WIDTH, TANK_HEIGHT, sprite);
+        blit(poseStack, x, y, 0, TANK_WIDTH, TANK_HEIGHT, sprite);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
@@ -201,18 +202,18 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
+        super.render(poseStack, mouseX, mouseY, partialTick);
 
         this.renderables.stream()
                 .filter(widget -> widget instanceof AbstractWidget aw && aw.isMouseOver(mouseX, mouseY) && widget instanceof ITooltipButton)
                 .findFirst()
-                .ifPresent(button -> graphics.renderComponentTooltip(font, ((ITooltipButton) button).getTooltipLines(), mouseX, mouseY));
+                .ifPresent(button -> renderComponentTooltip(poseStack, ((ITooltipButton) button).getTooltipLines(), mouseX, mouseY));
 
         if (isHoveringTank(mouseX, mouseY)) {
-            graphics.renderComponentTooltip(font, getTankTooltip(), mouseX, mouseY);
+            renderComponentTooltip(poseStack, getTankTooltip(), mouseX, mouseY);
         }
 
-        renderTooltip(graphics, mouseX, mouseY);
+        renderTooltip(poseStack, mouseX, mouseY);
     }
 }

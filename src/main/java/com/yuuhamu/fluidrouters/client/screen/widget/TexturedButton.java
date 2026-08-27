@@ -2,7 +2,7 @@ package com.yuuhamu.fluidrouters.client.screen.widget;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.widget.ExtendedButton;
@@ -22,19 +22,20 @@ public abstract class TexturedButton extends ExtendedButton implements ITooltipB
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    public void renderButton(PoseStack poseStack, int mouseX, int mouseY, float partialTicks) {
         if (!this.visible) return;
-        this.isHovered = mouseX >= this.getX() && mouseY >= this.getY()
-                && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
+        this.isHovered = mouseX >= this.x && mouseY >= this.y
+                && mouseX < this.x + this.width && mouseY < this.y + this.height;
         int i = getYImage(isHovered);
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+        RenderSystem.setShaderTexture(0, TEXTURE);
         if (drawStandardBackground()) {
-            graphics.blit(TEXTURE, this.getX(), this.getY(), i * 16, 0, this.width, this.height);
+            blit(poseStack, this.x, this.y, i * 16, 0, this.width, this.height);
         }
-        graphics.blit(TEXTURE, this.getX(), this.getY(), getTextureXY().x(), getTextureXY().y(), this.width, this.height);
+        blit(poseStack, this.x, this.y, getTextureXY().x(), getTextureXY().y(), this.width, this.height);
     }
 
     protected int getYImage(boolean hovered) {

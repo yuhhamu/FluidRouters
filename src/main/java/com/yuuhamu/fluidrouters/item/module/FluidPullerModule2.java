@@ -39,7 +39,7 @@ public class FluidPullerModule2 extends FluidModule2 {
     @Override
     public ItemStack getDefaultInstance() {
         ItemStack stack = super.getDefaultInstance();
-        CompoundTag tag = me.desht.modularrouters.util.ModuleHelper.validateNBTForWriting(stack);
+        CompoundTag tag = me.desht.modularrouters.util.ModuleHelper.validateNBT(stack);
         tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) FluidDirection.IN.ordinal());
         return stack;
     }

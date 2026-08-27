@@ -68,7 +68,7 @@ public class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void onModelBake(ModelEvent.ModifyBakingResult event) {
+    public static void onModelBake(ModelEvent.BakingCompleted event) {
         for (BlockState state : ModBlocks.FLUID_ROUTER.get().getStateDefinition().getPossibleStates()) {
             ModelResourceLocation loc = BlockModelShaper.stateToModelLocation(state);
             BakedModel model = event.getModels().get(loc);

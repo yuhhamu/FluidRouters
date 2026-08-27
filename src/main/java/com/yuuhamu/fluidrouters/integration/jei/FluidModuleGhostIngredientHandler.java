@@ -2,7 +2,6 @@ package com.yuuhamu.fluidrouters.integration.jei;
 
 import me.desht.modularrouters.container.FilterSlot;
 import mezz.jei.api.gui.handlers.IGhostIngredientHandler;
-import mezz.jei.api.ingredients.ITypedIngredient;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
@@ -13,7 +12,7 @@ import java.util.List;
 public class FluidModuleGhostIngredientHandler<S extends AbstractContainerScreen<?>> implements IGhostIngredientHandler<S> {
 
     @Override
-    public <I> List<Target<I>> getTargetsTyped(S gui, ITypedIngredient<I> ingredient, boolean doStart) {
+    public <I> List<Target<I>> getTargets(S gui, I ingredient, boolean doStart) {
         List<Target<I>> targets = new ArrayList<>();
         AbstractContainerMenu menu = gui.getMenu();
         for (Slot slot : menu.slots) {

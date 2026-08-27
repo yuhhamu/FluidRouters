@@ -1,8 +1,9 @@
 package com.yuuhamu.fluidrouters.client.screen.module;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -20,7 +21,7 @@ final class FluidFilterSlotRenderer {
     private FluidFilterSlotRenderer() {
     }
 
-    static void renderFluidOverlays(GuiGraphics guiGraphics, int guiLeft, int guiTop, AbstractContainerMenu menu) {
+    static void renderFluidOverlays(PoseStack poseStack, int guiLeft, int guiTop, AbstractContainerMenu menu) {
         for (Slot slot : menu.slots) {
             if (slot.index < 0 || slot.index >= 9) {
                 continue;
@@ -29,7 +30,7 @@ final class FluidFilterSlotRenderer {
             if (fluidOpt.isEmpty()) {
                 continue;
             }
-            renderFluidIcon(guiGraphics, guiLeft + slot.x, guiTop + slot.y, fluidOpt.get());
+            renderFluidIcon(poseStack, guiLeft + slot.x, guiTop + slot.y, fluidOpt.get());
         }
     }
 
@@ -52,7 +53,7 @@ final class FluidFilterSlotRenderer {
         return fluidOpt;
     }
 
-    private static void renderFluidIcon(GuiGraphics guiGraphics, int x, int y, FluidStack fluidStack) {
+    private static void renderFluidIcon(PoseStack poseStack, int x, int y, FluidStack fluidStack) {
         IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluidStack.getFluid());
         TextureAtlasSprite sprite = Minecraft.getInstance()
                 .getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
@@ -66,8 +67,9 @@ final class FluidFilterSlotRenderer {
         float g = ((color >> 8) & 0xFF) / 255f;
         float b = (color & 0xFF) / 255f;
         RenderSystem.disableDepthTest();
+        RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS);
         RenderSystem.setShaderColor(r, g, b, a);
-        guiGraphics.blit(x, y, 0, 16, 16, sprite);
+        GuiComponent.blit(poseStack, x, y, 0, 16, 16, sprite);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.enableDepthTest();
     }

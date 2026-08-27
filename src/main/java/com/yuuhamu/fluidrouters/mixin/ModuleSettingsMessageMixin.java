@@ -53,7 +53,7 @@ public class ModuleSettingsMessageMixin {
             return;
         }
 
-        CompoundTag tag = ModuleHelper.validateNBTForWriting(stack);
+        CompoundTag tag = ModuleHelper.validateNBT(stack);
         for (String key : payload.getAllKeys()) {
             Tag value = payload.get(key);
             if (value != null) {
