@@ -56,9 +56,11 @@ Puller/Sender Mk1-3・DistributorのフィルタースロットはFilterSlot(本
 
 ## ビルド方法
 
-プロジェクト本体は`Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.20.1\`にある。`build.gradle`の依存関係(ModularRoutersのバージョン)は`gradle.properties`の`modularrouters_version`で管理しており、Modrinthのmavenプロキシ(`maven.modrinth:modular-routers:${modularrouters_version}`)経由で取得する。文字コード対策(`options.encoding = 'UTF-8'` / `filteringCharset = 'UTF-8'`)も織り込み済み。
+プロジェクト本体は`Z:\Claude\Projects\MinecraftMods\FluidRouters\Forge\1.19.2\`にある。`build.gradle`の依存関係(ModularRoutersのバージョン)は`gradle.properties`の`modularrouters_version`で管理しており、Modrinthのmavenプロキシ(`maven.modrinth:modular-routers:${modularrouters_version}`)経由で取得する。文字コード対策(`options.encoding = 'UTF-8'` / `filteringCharset = 'UTF-8'`)も織り込み済み。
 
-mc-moddev-mcp-server経由でのビルドを推奨する(`build_run`、Target: Forge 1.20.1)。手動でビルドする場合は、上記ディレクトリで`gradlew build`を実行する。
+mc-moddev-mcp-server経由でのビルドを推奨する(`build_run`、Target: Forge 1.19.2)。手動でビルドする場合は、上記ディレクトリで`gradlew build`を実行する。
+
+1.19.2版はForge/1.20.1版のソースをベースに移植したもの(依存するModularRoutersのクラス名・パッケージパスが1.20.1とほぼ完全に一致するため、Javaソース自体はほぼ無変更)。詳細な差分・検証結果は[design/PORT-DESIGN-1.19.2.md](./design/PORT-DESIGN-1.19.2.md)を参照。
 
 ## コピー元コメントについて
 

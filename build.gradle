@@ -118,7 +118,8 @@ dependencies {
 
     // ModularRouters (desht/ModularRouters, Modrinthプロジェクトslug "modular-routers")。
     // バージョン番号はgradle.propertiesのmodularrouters_versionを参照
-    // (2026-07-15時点でのMC1.20.1/Forge向け最新リリースを確認して設定済み)。
+    // (2026-08-27時点、実体jarはmodular-routers-1.19.2-10.2.19.jar。SHA1一致確認済み。
+    // 移植元: Forge/1.20.1のbuild.gradle)。
     implementation fg.deobf("maven.modrinth:modular-routers:${modularrouters_version}")
 
     // 【2026-08-22 Mixin導入】Mixinアノテーションプロセッサ(refmap生成用)。
@@ -127,13 +128,13 @@ dependencies {
     // 【2026-08-23 JEI液体ドラッグ&ドロップ対応で追加】
     // JEIのGhost Ingredientハンドラー(mezz.jei.api.gui.handlers.IGhostIngredientHandler等)を
     // 自前実装するためのAPIのみをコンパイル時依存として追加(JEI本体の実装コードは含まれない)。
-    // バージョンはgradle.propertiesのjei_versionを参照(パッケージ済みサーバーに導入済みの
-    // jei-1.20.1-forge-15.48.0.179.jarと同一バージョンで確認済み)。
+    // バージョンはgradle.propertiesのjei_versionを参照(maven.blamejared.comのjei-1.19.2-forge系
+    // アーティファクトで実在確認済み。移植元: Forge/1.20.1のbuild.gradle)。
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
     // devrun(runClient/runServer)時にJEI本体が無いとGUIが動かず動作確認できないため、
-    // 開発環境限定でJEI本体もランタイム依存として追加する(パッケージ済み本番サーバーには
-    // 元々jei-1.20.1-forge-15.48.0.179.jarが導入済みなので影響しない)。
+    // 開発環境限定でJEI本体もランタイム依存として追加する(1.19.2向けの本番配布サーバーは
+    // 未構築のため、開発環境でのGUI動作確認専用)。
     runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
 }
 

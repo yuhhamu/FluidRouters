@@ -23,13 +23,13 @@ All of the base mod's real upgrade items (Speed / Stack / Muffler / Camouflage /
 
 ## Requirements
 
-- Minecraft: 1.20.1
-- ModLoader: Forge 47.4.6+
-- Dependencies: ModularRouters (Modrinth: `modular-routers`, tested with 12.1.1+) — required
+- Minecraft: 1.19.2
+- ModLoader: Forge 43.5.0+
+- Dependencies: ModularRouters (Modrinth: `modular-routers`, tested with 10.2.19 / Modrinth label 1.19.2-10.2.1+) — required
 
 ## Installation
 
-1. Install Minecraft Forge (47.4.6+).
+1. Install Minecraft Forge (43.5.0+).
 2. Place ModularRouters into your `mods` folder.
 3. Place this mod's jar file into your `mods` folder.
 
@@ -77,13 +77,13 @@ Copyright (c) 2026 yuuhamu
 
 ## 必要なもの
 
-- Minecraft: 1.20.1
-- ModLoader: Forge 47.4.6以降
-- 依存Mod: ModularRouters(Modrinth: `modular-routers`、12.1.1以降で動作確認済み) — 必須
+- Minecraft: 1.19.2
+- ModLoader: Forge 43.5.0以降
+- 依存Mod: ModularRouters(Modrinth: `modular-routers`、10.2.19(Modrinthバージョン表記は1.19.2-10.2.1)以降で動作確認済み) — 必須
 
 ## 導入方法
 
-1. Minecraft Forge(47.4.6以降)を導入する。
+1. Minecraft Forge(43.5.0以降)を導入する。
 2. ModularRoutersを`mods`フォルダに配置する。
 3. 本MODの jar ファイルを`mods`フォルダに配置する。
 

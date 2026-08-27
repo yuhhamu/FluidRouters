@@ -10,14 +10,14 @@
 
 ## 必要なもの
 
-- Minecraft: 1.20.1
-- ModLoader: Forge 47.4.6以降([47,))
+- Minecraft: 1.19.2
+- ModLoader: Forge 43.5.0以降([43,))
 - 依存Mod:
-  - ModularRouters(Modrinth: `modular-routers`、12.1.1以降で動作確認済み) — 必須
+  - ModularRouters(Modrinth: `modular-routers`、10.2.19(Modrinthバージョン表記は1.19.2-10.2.1)以降で動作確認済み) — 必須
 
 ## 導入方法
 
-1. Minecraft Forge(47.4.6以降)を導入する。
+1. Minecraft Forge(43.5.0以降)を導入する。
 2. ModularRoutersを`mods`フォルダに配置する。
 3. 本MODの jar ファイルを`mods`フォルダに配置する。
 
