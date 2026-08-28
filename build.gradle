@@ -137,6 +137,15 @@ dependencies {
     // 開発環境限定でJEI本体もランタイム依存として追加する(1.19.2向けの本番配布サーバーは
     // 未構築のため、開発環境でのGUI動作確認専用)。
     runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+
+    // 【2026-08-28 devrun SERVERへのMekanism導入】
+    // FluidRoutersはMekanismへコンパイル時に一切依存しないが、Target dependency一覧に
+    // 登録済み(RECOMMENDED、minVersion 10.3.9.13)であり、PrismLauncherテストクライアントの
+    // mods/へは同期済み。devrunのrunServer/runClientは(本番同様の生JarではなくGradle依存として
+    // 解決されたJarのみ)ForgeGradleが自動デオブファスケーションした版を要求するため、
+    // run/mods/への生Jar直置きでは`NoSuchMethodError`(SRGマッピング不一致)でクラッシュする。
+    // devrunでの連携動作確認専用にランタイム依存として追加する(本番配布には影響しない)。
+    runtimeOnly fg.deobf("maven.modrinth:mekanism:${mekanism_version}")
 }
 
 // 【重要】日本語コメント・日本語文字列を含むソースをWindowsでコンパイルする際、javacが
