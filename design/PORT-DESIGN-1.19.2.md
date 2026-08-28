@@ -55,7 +55,7 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 ### 2.6 未確認のまま残る事項(設計書記載どおり、着手時点では解決せず)
 
-- **Mixin互換レベル**: FluidRouters独自の5 Mixin(`MFLocatorMixin`/`CamouflageUpgradeMixin`/`CamouflageableBlockMixin`/`ModuleSettingsMessageMixin`/`BeamLineThicknessMixin`)は1.20.1版で`compatibilityLevel: JAVA_17`を使用している。Forge 43.5.x(1.19.2)が同梱するMixinライブラリの実バージョン・JAVA_17対応可否は一次資料で確認できていない。ModularRouters自体はMixinを使用しないため実機以外での確認手段がなく、**`build_run`成功後の実機起動テスト(Prismインスタンス起動+ログ確認)で最終確認する**。Mixinが発火しない場合はコンパイル自体は通ってもクラッシュ・機能欠落として顕在化するため、起動テスト時にMixin適用ログ(デバッグログ運用ポリシーに従い各Mixinに`LOGGER.info`を仕込み済み)を必ず確認すること。
+- **Mixin互換レベル【2026-08-28実機確認済み・解消】**: FluidRouters独自の5 Mixin(`MFLocatorMixin`/`CamouflageUpgradeMixin`/`CamouflageableBlockMixin`/`ModuleSettingsMessageMixin`/`BeamLineThicknessMixin`)は`compatibilityLevel: JAVA_17`を使用しているが、Forge 43.5.0(1.19.2)同梱のMixinライブラリは`JAVA_13`までしかサポートしていないことが実機の`logs/debug.log`で判明した(`Compatibility level JAVA_17 specified by fluidrouters.mixins.json is higher than the maximum level supported by this version of mixin (JAVA_13)`という警告が出力される)。**ただしこれは警告に留まり致命的エラーにはならず**、実際に4/5 Mixin(`CamouflageableBlockMixin`/`CamouflageUpgradeMixin`/`ModuleSettingsMessageMixin`/`MFLocatorMixin`)がタイトル画面到達までに対象クラスへ正常にMixing(適用)されたことをログで確認した。残る`BeamLineThicknessMixin`はビーム描画クラスの遅延ロード特性上タイトル画面到達時点では未発火なだけで、ワールド内でのビーム描画テスト(ユーザーの視覚的テスト範囲)で最終確認する。詳細は4.3節参照。
 
 ### 2.7 実ビルドで判明したバニラMinecraft/Forge API差分(2026-08-27、初回build_run失敗の解析結果)
 
@@ -117,7 +117,16 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
    **対処**: `versionRange`を実際の報告バージョン形式に合わせて`"[1.19.2-10.2,)"`へ修正。再ビルド(`build_run` buildId `7fb54cf4-3f0a-44bd-b81a-e7368fee5e13`、SUCCESS)・`project_syncPrismInstanceMods`再同期・`project_launchPrismInstance`再実行まで完了。
 4. 再起動後の起動確認は、ユーザーが同時刻に別Target(BuildingGadgetsAE2Request-Forge-1.20.1)のPrismLauncherインスタンスを実機で使用中(常駐PrismLauncherプロセスが当該インスタンスの`-l`引数で起動しゲームプロセスも生存中)であったため、PrismLauncherのQt LocalPeer単一インスタンス機構により新規`-l FluidRouters-Forge-1.19.2`要求が正しく処理されず(`project_checkPrismInstanceStatus`は`alive:false`のまま、`logs/latest.log`のタイムスタンプも更新されず新規ゲームプロセスが起動していないことを確認)、**このセッション内では起動確認を完了できなかった**。ユーザーの実機占有状況が既知の問題(Decisions/2026-08-07-mc-moddev-mcp-server-prism-checkstatus-alive-false-bug.md)とは別の要因のため、常駐PrismLauncherを強制終了する対処はユーザーの実行中作業を妨げる可能性があり見送った。
 
-**残タスク**: ユーザーのPrismLauncherが空いたタイミングで`project_launchPrismInstance`を再実行し、`crash-reports`/`logs/latest.log`/`logs/debug.log`でクラッシュ無しの正常起動を確認すること。
+5. ユーザーがBuildingGadgetsAE2Request側のPrismLauncherを終了したことを確認後、`project_launchPrismInstance`を再実行(pid 23968)。`project_checkPrismInstanceStatus`が`alive:true`に遷移し、`logs/latest.log`のタイムスタンプ更新(新規ゲームセッション開始)を確認した。
+
+6. **正常起動を実機ログで確認済み**:
+   - `crash-reports/`に新規クラッシュレポートは生成されず(2回目のクラッシュ以前の古い1件のみ残存)。
+   - `logs/latest.log`全文を`ERROR`/`FATAL`/`Exception`/`Cowardly`で検索し、該当行ゼロを確認(1回目のクラッシュ時に大量発生していた`Cowardly refusing to send event ... to a broken mod state`が完全に解消)。
+   - `logs/latest.log`にModularRoutersの`Modular Routers is loading!`、Forge Version Checkによる`[modularrouters] Found status: BETA Current: 1.19.2-10.2.19`(修正した`versionRange`が実際に受理されたことの直接証拠)、テクスチャアトラス生成・サウンドエンジン起動・レシピマネージャ読み込みまで、エラー無く一貫して進行していることを確認。
+   - `logs/debug.log`でMixin適用ログを確認: `fluidrouters.mixins.json`が登録され(`Compatibility level JAVA_17 ... is higher than the maximum level supported by this version of mixin (JAVA_13)`という警告は出るが致命的ではない)、5 Mixinのうち4件(`CamouflageableBlockMixin`→`CamouflageableBlock`、`CamouflageUpgradeMixin`→`CamouflageUpgrade`、`ModuleSettingsMessageMixin`→`ModuleSettingsMessage`、`MFLocatorMixin`→`MFLocator`)がタイトル画面到達までに実際に対象クラスへMixing(適用)されたことを確認できた。残る`BeamLineThicknessMixin`はビーム描画クラスが実際にレンダリングされるまでロードされない(=ワールド内でFluidRouterのビームを表示させて初めて発火する)性質上、タイトル画面到達時点では未適用のままで正常(2.6節のMixin互換レベル懸念は、少なくとも起動時点では致命的な不整合が無いことが実証されたため解消)。
+   - `project_checkPrismInstanceStatus`は`alive:true`を維持しており、クラッシュせず安定して起動し続けていることを確認した。
+
+**結論**: 1.19.2版のビルド・実機起動確認(本タスクの範囲であるクラッシュ有無の確認)は完了。ワールド内でのビーム描画・実際のアイテム授受等の視覚的・機能的動作確認はユーザー本人が行う。
 
 ## 5. 参照資料
 
