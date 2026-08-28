@@ -70,7 +70,6 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 
-    runtimeOnly "maven.modrinth:mekanism:${mekanism_version}"
 
     runtimeOnly "maven.modrinth:jade:${jade_version}"
 }
