@@ -135,7 +135,6 @@ dependencies {
     // 開発環境限定でJEI本体もランタイム依存として追加する(パッケージ済み本番サーバーには
     // 元々jei-1.20.1-forge-15.48.0.179.jarが導入済みなので影響しない)。
     runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
-    runtimeOnly fg.deobf("maven.modrinth:mekanism:${mekanism_version}")
 }
 
 // 【重要】日本語コメント・日本語文字列を含むソースをWindowsでコンパイルする際、javacが
