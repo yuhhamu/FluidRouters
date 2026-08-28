@@ -82,4 +82,10 @@ public class FluidDistributorModule extends SenderModule2 {
     public TintColor getItemTint() {
         return TINT_COLOR;
     }
+
+    @Override
+    protected boolean allowedIn(net.minecraft.world.item.CreativeModeTab tab) {
+        return tab == com.yuuhamu.fluidrouters.registry.ModCreativeTabs.FLUID_ROUTERS_TAB
+                || tab == net.minecraft.world.item.CreativeModeTab.TAB_SEARCH;
+    }
 }

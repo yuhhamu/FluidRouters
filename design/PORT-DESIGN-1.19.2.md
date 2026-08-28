@@ -174,7 +174,21 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 2.7節5番で「既知の許容差異」として文書化していた事項に対する追加対応。1.20.1版は`CreativeModeTab.builder().displayItems((params, output) -> {...})`(1.19.4以降の新API)で、各アイテム自身の`Item.Properties`側のタブ指定に関係なく、明示的に指定した10アイテムだけをFluid Routersタブに表示する。1.19.2にはこの`displayItems`コールバックが無いが、同等の仕組みとして**1.19.2時点の`CreativeModeTab`が持つ`fillItemList(NonNullList<ItemStack>)`(protectedメソッド、オーバーライドでデフォルトのレジストリ自動走査を完全に置き換えられる)を使えば同じことができる**と判断し、`ModCreativeTabs.java`にこのオーバーライドを追加、1.20.1版の`displayItems`と同じ10アイテム(`FLUID_ROUTER`+モジュール8種+アップグレード1種)を明示的に`items.add(new ItemStack(...))`で追加した。`build_run`で`fillItemList`のシグネチャが実在することを確認済み(コンパイル成功)。
 
-**残る既知の限界(未解消、意図的に許容)**: 上記の対応により9アイテムはFluid Routersタブに正しく表示されるようになったが、**ModularRoutersタブ側からも引き続き重複して表示される**。原因は2.7節5番で既述のとおり、これら9アイテムがModularRouters側基底クラスの引数無しコンストラクタ経由でインスタンス化されており、その内部で本家`ModItems.defaultProps()`が`Item.Properties().tab(MR_CREATIVE_TAB)`を強制的に設定してしまうため(本家`core/ModItems.class`を実際に展開・逆コンパイルして確認済み)。ModularRouters自身のタブは(本家コード側は)`fillItemList`のオーバーライドを持たず、vanillaのデフォルト実装(全アイテムレジストリを走査し`item.category == 自タブ`を持つものを機械的に拾う)のままであるため、これらのアイテムの`category`フィールドがMRタブを指している限り、MRタブ側にも自動的に含まれ続ける。この`category`を書き換えるにはリフレクションでprivateフィールドを直接上書きする必要があり、プロジェクト方針(プレーンJava解決を優先しMixin/リフレクションの多用を避ける)に反するため、今回は見送った。1.19.2はvanilla自体がまだ`displayItems`型の明示的タブAPIを持たない世代であり、1.20.1のような完全な重複排除はアーキテクチャ上の制約で難しい。**必要であればリフレクションでの完全解消を追加対応することも可能なので、その場合は改めて指示してほしい。**
+**追加対応(2026-08-28、ユーザー指示により実施)**: 上記時点では9アイテムがModularRoutersタブ側にも重複表示される既知の限界を残していたが、ユーザーから「追加対応をしてください」との指示を受け、リフレクションを使わずに完全解消する方法を調査・適用した。
+
+実機の`net.minecraft.world.item.Item`クラス(1.19.2公式マッピング版、mc-moddev-mcp-serverコンテナ内の`forge-1.19.2-43.5.0_mapped_official_1.19.2.jar`を`javap -c -p`で直接逆アセンブルして確認)には、`fillItemCategory(CreativeModeTab, NonNullList<ItemStack>)`が内部で呼ぶ`protected boolean allowedIn(CreativeModeTab)`という保護メソッドが存在する。デフォルト実装は「Forge拡張の`getCreativeTabs()`(既定では`getItemCategory()`を単一要素のリストとして返す)のいずれかに一致するか、`getItemCategory()`(コンストラクタで固定される`category`フィールド)が対象タブ自身または検索タブ(`TAB_SEARCH`)と一致するか」を判定している。このメソッドは`protected`(`private`ではない)ため、**通常のJavaのオーバーライドだけで完全に差し替えられる**ことが判明した(`getCreativeTabs()`だけをオーバーライドする案も検討したが、`allowedIn`側に旧来の`category`フィールドを使ったフォールバック判定が残っているため、`getCreativeTabs()`だけでは重複を防げないことをバイトコードで確認済み。`allowedIn`自体を丸ごと差し替える方が確実)。
+
+これにより、9アイテム(`FluidPullerModule`/`FluidPullerModule2`/`FluidSenderModule`/`FluidSenderModule2`/`FluidSenderModule3`/`FluidDistributorModule`/`FluidVoidModule`/`TankUpgrade`/`BalancerAugment`)それぞれに次のオーバーライドを追加した(リフレクション・Mixin不使用、プロジェクト方針に完全準拠):
+
+```java
+@Override
+protected boolean allowedIn(net.minecraft.world.item.CreativeModeTab tab) {
+    return tab == com.yuuhamu.fluidrouters.registry.ModCreativeTabs.FLUID_ROUTERS_TAB
+            || tab == net.minecraft.world.item.CreativeModeTab.TAB_SEARCH;
+}
+```
+
+これにより、ModularRoutersタブ側の自動走査(`fillItemCategory`経由)がこれら9アイテムに対して`allowedIn(MR_CREATIVE_TAB)`を呼んでも常に`false`を返すため重複表示が完全に解消し、Fluid Routersタブへの表示(4.6節の`fillItemList`オーバーライドによる明示登録)とクリエイティブ検索タブでの検索可能性は維持される。`build_run`(SUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`で`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し、サウンドエンジン起動までの正常起動を確認済み。**⑤の既知の限界は完全に解消した。**
 
 上記2件の修正後、`build_run`(SUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`で`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し、サウンドエンジン起動(タイトル画面到達)までの正常起動を確認した。
 

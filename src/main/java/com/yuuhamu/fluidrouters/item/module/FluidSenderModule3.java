@@ -79,4 +79,10 @@ public class FluidSenderModule3 extends FluidModule2 {
             }
         }
     }
+
+    @Override
+    protected boolean allowedIn(net.minecraft.world.item.CreativeModeTab tab) {
+        return tab == com.yuuhamu.fluidrouters.registry.ModCreativeTabs.FLUID_ROUTERS_TAB
+                || tab == net.minecraft.world.item.CreativeModeTab.TAB_SEARCH;
+    }
 }
