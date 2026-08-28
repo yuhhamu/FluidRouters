@@ -26,7 +26,7 @@
 - FluidPullerModule/FluidSenderModule(Mk1)・FluidPullerModule2/FluidSenderModule2(Mk2)・FluidSenderModule3(Mk3)・FluidDistributorModule・FluidRouterブロックのクラフトレシピを、本家ModularRoutersのBlank Module/Blank Upgradeを起点とした構成に調整。
 
 ### Fixed
-
+- FluidVoidModule(液体焼却モジュール)が、Regulation Amount設定とアップグレードによる転送量上限に従って少しずつしか液体を焼却しない実装になっていた不具合を修正。実行の都度、バッファ(内部タンク)内の液体を全量即座に削除するようにした。
 - README.md / ja_jp.json / gradle.propertiesで発生していた文字化けを修正。
 - Gradleの`gradle.properties`読み込みがISO-8859-1として行われるためmods.tomlのdescriptionが文字化けしていた問題を、`\uXXXX`エスケープ表記への変更で修正。
 - JEIドラッグ&ドロップで液体を登録した際、フィルタースロットのアイコンがバケツの絵のままになる不具合を修正(スロットアイテム描画時の深度バッファ書き込みにより上書き描画が隠れていたため、描画時に深度テストを無効化)。ツールチップも中身の液体名を表示するよう修正。
