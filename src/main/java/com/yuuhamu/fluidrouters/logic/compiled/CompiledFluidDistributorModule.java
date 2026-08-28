@@ -164,7 +164,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         }
 
         FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
-        int allowance = router.getCurrentFluidTransferAllowance(direction);
+        int allowance = Math.min(FluidTransferUpgradeLogic.computeMaxTransfer(router), router.getCurrentFluidTransferAllowance(direction));
         if (allowance <= 0) return false;
 
         FluidStack simulated = FluidUtil.tryFluidTransfer(dst, src, allowance, false);
@@ -188,7 +188,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     private boolean executeBalanced(FluidRouterBlockEntity router) {
         FluidTank tank = router.getTank();
         FluidDirection direction = pulling ? FluidDirection.IN : FluidDirection.OUT;
-        int allowance = router.getCurrentFluidTransferAllowance(direction);
+        int allowance = Math.min(FluidTransferUpgradeLogic.computeMaxTransfer(router), router.getCurrentFluidTransferAllowance(direction));
         if (allowance <= 0) return false;
 
         Fluid referenceFluid = null;
