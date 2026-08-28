@@ -24,6 +24,8 @@
 
 - モジュールアイテムのテクスチャをModularRouters本家のレイヤー構成(layer0/layer1)を維持しつつ、独自のlayer2オーバーレイとして再構成。
 - FluidPullerModule/FluidSenderModule(Mk1)・FluidPullerModule2/FluidSenderModule2(Mk2)・FluidSenderModule3(Mk3)・FluidDistributorModule・FluidRouterブロックのクラフトレシピを、本家ModularRoutersのBlank Module/Blank Upgradeを起点とした構成に調整。
+- 液体色ハロー(`FluidRenderTypes.HALO_LINE_SHARD`)の線幅を26.0→18.0に縮小。
+- ModularRouters本体のビーム線幅定数(`ModRenderTypes`)を、Mixin(`BeamLineThicknessMixin`)で2.0/3.0倍に縮小。
 
 ### Fixed
 - FluidVoidModule(液体焼却モジュール)が、Regulation Amount設定とアップグレードによる転送量上限に従って少しずつしか液体を焼却しない実装になっていた不具合を修正。実行の都度、バッファ(内部タンク)内の液体を全量即座に削除するようにした。
@@ -34,8 +36,9 @@
 - FluidSenderModule3(Mk3)のツールチップに、無制限のはずの射程を示す誤った"Range"表記が残っていた不具合を修正。
 - FluidRouter/本家Router同士を互いにカモフラージュ対象に設定すると`StackOverflowError`でクラッシュする不具合を修正。新規選択のブロック(`CamouflageUpgradeMixin`)・既存のワールドデータ(`CamouflageableBlockMixin`)・クライアント描画(`FluidCamouflagingModel`)の3箇所で、カモフラージュ先がRouter系ブロック自身の場合を無効化するよう対応。
 - Sender Mk3でディメンションを跨いだ転送が機能しない不具合を修正(本家`CompiledFluidModule1#execute`が常にルーター自身のディメンションでターゲット座標を解決してしまうバグを回避し、ターゲット側の正しい`ServerLevel`を解決した上で実転送ロジックのみを直接呼び出す方式に変更)。
-
 - Puller/Sender系モジュール(Mk1/Mk2/Mk3)で、Stack Upgradeによる転送量上限の拡張が1.19.2でのみ反映されない不具合を修正(本家ModularRoutersのバンドルバージョン差異により、`CompiledFluidModule1#doTransfer`がオーバーライド可能な`getMaxTransfer()`ではなくコンストラクタキャッシュされたprivateフィールドを直接参照していたため。コンパイル時にNBT上の`MaxTransfer`値自体を書き換える方式で回避)。
+- FluidSenderModule3(Mk3)が生成するビームが、通常の送信/受信モジュールと同じ見た目のままで、本家ModularRoutersのMk3(クロスディメンション送信)特有のビーム表現(ルーター前方1マス先へ向かう短い紫色のフェードするビーム)になっていなかった不具合を修正(`CompiledFluidTransferModule3`を新設し切り替え)。
+- 液体色レーザーが流体の生のtint値をそのままビームの色として使っており、実際のテクスチャの見た目と乖離した色になっていた不具合を修正(`FluidBeamHaloRenderer#computeFluidRepresentativeColor`でstillテクスチャのRGB平均値を算出するよう変更)。
 
 ### Docs
 
