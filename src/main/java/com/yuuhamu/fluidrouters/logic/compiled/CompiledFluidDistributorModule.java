@@ -148,7 +148,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         }
 
         TransferDirection direction = pulling ? TransferDirection.TO_ROUTER : TransferDirection.FROM_ROUTER;
-        int allowance = router.getCurrentFluidTransferAllowance(direction);
+        int allowance = Math.min(FluidTransferUpgradeLogic.computeMaxTransfer(router), router.getCurrentFluidTransferAllowance(direction));
         if (allowance <= 0) return false;
 
         FluidStack simulated = FluidUtil.tryFluidTransfer(dst, src, allowance, false);
@@ -159,7 +159,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         if (moved.isEmpty()) return false;
 
         router.transferredFluid(moved.getAmount(), direction);
-        FluidTransferUpgradeLogic.addFluidBeam(router, target.gPos.pos(), moved, direction);
+        FluidTransferUpgradeLogic.addFluidBeam(router, target.gPos.pos(), moved, direction, false);
         return true;
     }
 
@@ -172,7 +172,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
     private boolean executeBalanced(FluidRouterBlockEntity router) {
         FluidTank tank = router.getTank();
         TransferDirection direction = pulling ? TransferDirection.TO_ROUTER : TransferDirection.FROM_ROUTER;
-        int allowance = router.getCurrentFluidTransferAllowance(direction);
+        int allowance = Math.min(FluidTransferUpgradeLogic.computeMaxTransfer(router), router.getCurrentFluidTransferAllowance(direction));
         if (allowance <= 0) return false;
 
         Fluid referenceFluid = null;
@@ -261,7 +261,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
             FluidStack moved = FluidUtil.tryFluidTransfer(dst, src, simulated.getAmount(), true);
             if (!moved.isEmpty()) {
                 router.transferredFluid(moved.getAmount(), direction);
-                FluidTransferUpgradeLogic.addFluidBeam(router, info.target().gPos.pos(), moved, direction);
+                FluidTransferUpgradeLogic.addFluidBeam(router, info.target().gPos.pos(), moved, direction, false);
                 any = true;
             }
         }
