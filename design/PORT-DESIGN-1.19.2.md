@@ -160,6 +160,24 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 **検証**: 上記3ファイル(`ModBlocks.java`・`FluidRouterScreen.java`・タグ2件)の修正後、`build_run`(1回目は`sprite.atlasLocation()`のコンパイルエラーでFAILED、修正後の2回目`build_run`でSUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`を`ERROR`/`FATAL`/`Exception`/`Cowardly`で検索して該当ゼロ、`crash-reports/`に新規クラッシュレポートが生成されていないことを確認した。サウンドエンジン起動ログまで到達しており、タイトル画面までの正常起動を確認済み。**ブロック設置後の見た目・実際のツール判定・ドロップ挙動そのものの視覚的確認はユーザー本人が行う範囲**(本タスクの制約どおり)。
 
+### 4.6 追加報告分の2件の修正(2026-08-28)
+
+4.5節の3件の修正後、ユーザーから続けて次の2件が報告された。
+
+**④ ルーター破壊後にデータが保持されない**
+
+原因は`FluidRouterBlock.java`側のコードではなく、ルーティングテーブル`data/fluidrouters/loot_tables/blocks/fluid_router.json`の内容不足だった。本家ModularRoutersの`modular_router`用ルーティングテーブル(jar内`data/modularrouters/loot_tables/blocks/modular_router.json`を実際に展開して確認)は`minecraft:copy_name`(表示名の引き継ぎ)と`minecraft:copy_nbt`(ブロックエンティティの`Modules`/`Upgrades`/`Redstone`を`BlockEntityTag`配下へコピー)の2ファンクションを持ち、`ModularRouterBlock.m_5871_`(=`appendHoverText`)がこの`BlockEntityTag`を読んでツールチップに表示する設計になっている。1.20.1版の`fluid_router.json`は同じ2ファンクションを備えていたが、**1.19.2版だけルーター名を落とすだけの最小限のルーティングテーブル(ファンクション無し)のままだった**ため、破壊してアイテム化した瞬間にモジュール・アップグレード・レッドストーン設定が失われていた。1.20.1版の`fluid_router.json`をそのまま1.19.2側へコピーして解消(1.19.2でも`copy_name`/`copy_nbt`ファンクションはvanillaの安定APIで互換性問題は無い)。
+
+**この修正は4.5節と同じ「ブランチ分岐タイミングのズレ」問題の一部ではなく、`data/`配下ファイルの内容比較(`diff -rq`)まで踏み込んで初めて発見できた別の欠落**だった。4.5節時点ではファイル名一覧の突き合わせ(存在/欠落の確認)のみに留めていたため見逃していた。念のため`Forge/1.20.1`と`Forge/1.19.2`の`data/`配下全体を`diff -rq`で内容比較したところ、この`fluid_router.json`以外に実質的な差分は無いことを確認済み(適正ツールタグ2件はBOM・末尾改行のみの差分で内容は同一)。
+
+**⑤ 液体ルーター以外のアイテムがModularRoutersのクリエイティブタブに追加される**
+
+2.7節5番で「既知の許容差異」として文書化していた事項に対する追加対応。1.20.1版は`CreativeModeTab.builder().displayItems((params, output) -> {...})`(1.19.4以降の新API)で、各アイテム自身の`Item.Properties`側のタブ指定に関係なく、明示的に指定した10アイテムだけをFluid Routersタブに表示する。1.19.2にはこの`displayItems`コールバックが無いが、同等の仕組みとして**1.19.2時点の`CreativeModeTab`が持つ`fillItemList(NonNullList<ItemStack>)`(protectedメソッド、オーバーライドでデフォルトのレジストリ自動走査を完全に置き換えられる)を使えば同じことができる**と判断し、`ModCreativeTabs.java`にこのオーバーライドを追加、1.20.1版の`displayItems`と同じ10アイテム(`FLUID_ROUTER`+モジュール8種+アップグレード1種)を明示的に`items.add(new ItemStack(...))`で追加した。`build_run`で`fillItemList`のシグネチャが実在することを確認済み(コンパイル成功)。
+
+**残る既知の限界(未解消、意図的に許容)**: 上記の対応により9アイテムはFluid Routersタブに正しく表示されるようになったが、**ModularRoutersタブ側からも引き続き重複して表示される**。原因は2.7節5番で既述のとおり、これら9アイテムがModularRouters側基底クラスの引数無しコンストラクタ経由でインスタンス化されており、その内部で本家`ModItems.defaultProps()`が`Item.Properties().tab(MR_CREATIVE_TAB)`を強制的に設定してしまうため(本家`core/ModItems.class`を実際に展開・逆コンパイルして確認済み)。ModularRouters自身のタブは(本家コード側は)`fillItemList`のオーバーライドを持たず、vanillaのデフォルト実装(全アイテムレジストリを走査し`item.category == 自タブ`を持つものを機械的に拾う)のままであるため、これらのアイテムの`category`フィールドがMRタブを指している限り、MRタブ側にも自動的に含まれ続ける。この`category`を書き換えるにはリフレクションでprivateフィールドを直接上書きする必要があり、プロジェクト方針(プレーンJava解決を優先しMixin/リフレクションの多用を避ける)に反するため、今回は見送った。1.19.2はvanilla自体がまだ`displayItems`型の明示的タブAPIを持たない世代であり、1.20.1のような完全な重複排除はアーキテクチャ上の制約で難しい。**必要であればリフレクションでの完全解消を追加対応することも可能なので、その場合は改めて指示してほしい。**
+
+上記2件の修正後、`build_run`(SUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`で`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し、サウンドエンジン起動(タイトル画面到達)までの正常起動を確認した。
+
 ## 5. 参照資料
 
 - `Z:\Claude\Projects\MinecraftMods\FluidRouters\design\PORT-DESIGN-multi-version-expansion-2026-08-27.md`(元設計書、全5バージョン共通)
