@@ -99,9 +99,10 @@ public final class FluidTransferUpgradeLogic {
 
     public static final int PULL_BASE_COLOR = 0x2060FF;
     public static final int SEND_BASE_COLOR = 0x30C040;
+    public static final int SEND_MK3_BEAM_COLOR = 0x800080;
 
     public static void addFluidBeam(ModularRouterBlockEntity router, BlockPos targetPos,
-                                     FluidStack fluid, FluidModule1.FluidDirection direction) {
+                                     FluidStack fluid, FluidModule1.FluidDirection direction, boolean crossDimensionSender) {
         if (router.getUpgradeCount(ModItems.MUFFLER_UPGRADE.get()) >= 2) {
             return;
         }
@@ -109,15 +110,28 @@ public final class FluidTransferUpgradeLogic {
         if (level == null || level.isClientSide()) {
             return;
         }
-        int baseColor = direction == FluidModule1.FluidDirection.IN ? PULL_BASE_COLOR : SEND_BASE_COLOR;
-        boolean reversed = direction == FluidModule1.FluidDirection.IN;
+        BlockPos routerPos = router.getBlockPos();
+        BlockPos effectiveTargetPos = targetPos;
+        int baseColor;
+        boolean fade;
+        boolean reversed;
+        if (crossDimensionSender) {
+            Direction facing = router.getAbsoluteFacing(ModuleItem.RelativeDirection.FRONT);
+            effectiveTargetPos = routerPos.relative(facing, 1);
+            baseColor = SEND_MK3_BEAM_COLOR;
+            fade = true;
+            reversed = false;
+        } else {
+            baseColor = direction == FluidModule1.FluidDirection.IN ? PULL_BASE_COLOR : SEND_BASE_COLOR;
+            fade = false;
+            reversed = direction == FluidModule1.FluidDirection.IN;
+        }
         net.minecraft.resources.ResourceLocation fluidId = (fluid == null || fluid.isEmpty())
                 ? null
                 : net.minecraftforge.registries.ForgeRegistries.FLUIDS.getKey(fluid.getFluid());
-        BlockPos routerPos = router.getBlockPos();
         PacketHandler.NETWORK.send(
                 PacketDistributor.TRACKING_CHUNK.with(() -> level.getChunkAt(routerPos)),
-                new FluidItemBeamMessage(routerPos, targetPos, router.getTickRate(), baseColor, reversed, fluidId));
+                new FluidItemBeamMessage(routerPos, effectiveTargetPos, router.getTickRate(), baseColor, reversed, fade, fluidId));
     }
 
     public static FluidStack peekTankFluid(ModularRouterBlockEntity router) {
@@ -152,7 +166,7 @@ public final class FluidTransferUpgradeLogic {
             boolean didWork = superExecute.getAsBoolean();
             if (didWork) {
                 FluidStack representative = direction == FluidModule1.FluidDirection.OUT ? beforeFluid : peekTankFluid(router);
-                addFluidBeam(router, pos, representative, direction);
+                addFluidBeam(router, pos, representative, direction, compiledModule instanceof CompiledFluidTransferModule3);
             }
             return didWork;
         }
@@ -178,7 +192,7 @@ public final class FluidTransferUpgradeLogic {
         if (didWork) {
             selfCap.ifPresent(h -> router.setBufferItemStack(h.getContainer()));
             FluidStack representative = direction == FluidModule1.FluidDirection.OUT ? beforeFluid : peekTankFluid(router);
-            addFluidBeam(router, pos, representative, direction);
+            addFluidBeam(router, pos, representative, direction, compiledModule instanceof CompiledFluidTransferModule3);
         }
         return didWork;
     }

@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -23,16 +22,18 @@ public class FluidItemBeamMessage {
     private final int duration;
     private final int baseColor;
     private final boolean reversed;
+    private final boolean fade;
     @Nullable
     private final ResourceLocation fluidId;
 
     public FluidItemBeamMessage(BlockPos routerPos, BlockPos targetPos, int duration, int baseColor,
-                                 boolean reversed, @Nullable ResourceLocation fluidId) {
+                                 boolean reversed, boolean fade, @Nullable ResourceLocation fluidId) {
         this.routerPos = routerPos;
         this.targetPos = targetPos;
         this.duration = duration;
         this.baseColor = baseColor;
         this.reversed = reversed;
+        this.fade = fade;
         this.fluidId = fluidId;
     }
 
@@ -42,6 +43,7 @@ public class FluidItemBeamMessage {
         this.duration = buf.readVarInt();
         this.baseColor = buf.readInt();
         this.reversed = buf.readBoolean();
+        this.fade = buf.readBoolean();
         this.fluidId = buf.readBoolean() ? buf.readResourceLocation() : null;
     }
 
@@ -51,6 +53,7 @@ public class FluidItemBeamMessage {
         buf.writeVarInt(duration);
         buf.writeInt(baseColor);
         buf.writeBoolean(reversed);
+        buf.writeBoolean(fade);
         buf.writeBoolean(fluidId != null);
         if (fluidId != null) {
             buf.writeResourceLocation(fluidId);
@@ -67,12 +70,15 @@ public class FluidItemBeamMessage {
             if (reversed) {
                 data = data.reverseItems();
             }
+            if (fade) {
+                data = data.fadeItems();
+            }
             router.addItemBeam(data);
 
             if (fluidId != null) {
                 Fluid fluid = ForgeRegistries.FLUIDS.getValue(fluidId);
                 if (fluid != null && fluid != Fluids.EMPTY) {
-                    int fluidColor = IClientFluidTypeExtensions.of(fluid).getTintColor() & 0xFFFFFF;
+                    int fluidColor = FluidBeamHaloRenderer.getFluidRepresentativeColor(fluid);
                     FluidBeamHaloRenderer.add(routerPos, targetPos, duration, fluidColor, reversed);
                 }
             }
