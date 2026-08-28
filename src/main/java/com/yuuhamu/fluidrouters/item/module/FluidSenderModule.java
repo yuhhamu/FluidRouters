@@ -26,6 +26,7 @@ public class FluidSenderModule extends FluidModule1 {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
             FluidTransferUpgradeLogic.forceDirection(stack, FluidDirection.OUT);
+            FluidTransferUpgradeLogic.forceMaxTransfer(stack, FluidTransferUpgradeLogic.computeMaxTransfer(router));
             return new CompiledFluidTransferModule1(router, stack);
         });
     }

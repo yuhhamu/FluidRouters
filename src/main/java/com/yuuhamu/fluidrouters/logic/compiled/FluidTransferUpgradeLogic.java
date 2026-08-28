@@ -88,6 +88,17 @@ public final class FluidTransferUpgradeLogic {
         tag.putByte(CompiledFluidModule1.NBT_FLUID_DIRECTION, (byte) dir.ordinal());
     }
 
+    // ModularRouters 1.19.2版(10.2.x系)のCompiledFluidModule1#doTransferは、
+    // getMaxTransfer()(オーバーライド可能)ではなくコンストラクタでNBTから一度だけ読み込んだ
+    // private finalフィールドを直接参照するため、Stack Upgradeによる転送量上限の拡張が
+    // 反映されない(1.20.1版12.1.x系ではgetMaxTransfer()経由に修正されているため問題ない)。
+    // コンパイル直前にNBT上のMaxTransfer値そのものを書き換えることで、
+    // ModularRouters側の実装差異を吸収する。
+    public static void forceMaxTransfer(ItemStack stack, int maxTransfer) {
+        CompoundTag tag = ModuleHelper.validateNBT(stack);
+        tag.putInt(CompiledFluidModule1.NBT_MAX_TRANSFER, maxTransfer);
+    }
+
     public static Direction getTargetCapabilitySide(CompiledModule module) {
         try {
             Direction facing = (Direction) COMPILED_MODULE_GET_FACING.invoke(module);

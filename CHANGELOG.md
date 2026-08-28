@@ -35,6 +35,8 @@
 - FluidRouter/本家Router同士を互いにカモフラージュ対象に設定すると`StackOverflowError`でクラッシュする不具合を修正。新規選択のブロック(`CamouflageUpgradeMixin`)・既存のワールドデータ(`CamouflageableBlockMixin`)・クライアント描画(`FluidCamouflagingModel`)の3箇所で、カモフラージュ先がRouter系ブロック自身の場合を無効化するよう対応。
 - Sender Mk3でディメンションを跨いだ転送が機能しない不具合を修正(本家`CompiledFluidModule1#execute`が常にルーター自身のディメンションでターゲット座標を解決してしまうバグを回避し、ターゲット側の正しい`ServerLevel`を解決した上で実転送ロジックのみを直接呼び出す方式に変更)。
 
+- Puller/Sender系モジュール(Mk1/Mk2/Mk3)で、Stack Upgradeによる転送量上限の拡張が1.19.2でのみ反映されない不具合を修正(本家ModularRoutersのバンドルバージョン差異により、`CompiledFluidModule1#doTransfer`がオーバーライド可能な`getMaxTransfer()`ではなくコンストラクタキャッシュされたprivateフィールドを直接参照していたため。コンパイル時にNBT上の`MaxTransfer`値自体を書き換える方式で回避)。
+
 ### Docs
 
 - README/DEVELOPMENT.mdの「既知の制限」を実装状況に合わせて更新: Eco Mode・パーティクル演出・config連動の転送レートは既に動作済み(パーティクル演出は独自のFluidBeamHaloRenderer/FluidItemBeamMessageが担っている)であることを明記し、該当項目を削除。Camouflage Upgrade・Security Upgrade・Energy BufferはModularRouterBlockEntityの継承により既にロジック面で動作していることを明記(Camouflage Upgradeの視覚表現のみ、本家がクライアント側で本家自身のBlockインスタンスにのみ登録しているベイクモデル差し替えを、自分のインスタンス向けに個別実装して追加対応した)。fake player・item beamパーティクルネットワーキングは、FluidRoutersが液体しか転送しない設計上そもそも該当コードパスが発火しえないことを明記し、既知の制限から除外した。

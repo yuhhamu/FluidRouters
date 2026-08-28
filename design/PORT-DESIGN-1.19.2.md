@@ -221,6 +221,26 @@ protected boolean allowedIn(net.minecraft.world.item.CreativeModeTab tab) {
 **検証**: 上記変更後の`build_run`は初回で`SUCCESS`(`javap`による事前API検証が的中し、コンパイルエラー無しで一発成功)。`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、起動プロセスの生存確認(`project_checkPrismInstanceStatus`で`alive:true`)、`crash-reports/`に新規クラッシュレポートが生成されていないことを確認、実機の`logs/latest.log`を`ERROR`/`FATAL`/`Exception`/`Cowardly`で検索して該当ゼロ、`Sound engine started`ログの出現(タイトル画面到達)を確認済み。**ビームの色・太さ・Mk3の見た目が実際にユーザーの期待どおりかという視覚的な最終確認はユーザー本人が行う範囲**(本タスクの制約どおり)。
 
 
+### 4.8 Puller/SenderモジュールでStack Upgradeが転送量に反映されない不具合の修正(2026-08-28)
+
+ユーザーから「1.19.2のみ、Stack Upgradeを挿入しても転送量が増えない」との報告を受けた。1.20.1版では同一ロジックで正常に動作しており、当初は`CompiledFluidDistributorModule#executeBalanced`のプッシュ時バジェット計算(`Math.min(allowance, tank.getFluidInTank(0).getAmount())`、ルーター自身のタンク残量による頭打ち)が原因ではないかと仮説を立てて調査したが、これは設計どおりの正常動作であり無関係と判明した。ユーザーからの「正確にはPullerにStackが反映されていないようです」という指摘により、調査対象をPuller/Sender系モジュール自体のコンパイル処理に絞り込み、最終的に本家ModularRoutersのバンドルバージョン差異が根本原因であることを突き止めた。
+
+**調査手法**: 一時的な`LOGGER.info`診断ログ(`LogManager.getLogger("FluidRouters/<Tag>")`、プロジェクト既存の規約に準拠)を`CompiledFluidDistributorModule`・`FluidRouterBlockEntity`に追加し、`build_run`→`project_syncPrismInstanceMods`→`project_launchPrismInstance`→実機ログ確認のサイクルを繰り返した上で、最終的に本家ModularRoutersのvendorライブラリそのものをCFR(`cfr-0.152.jar`、`--extraclasspath`指定でネストクラスまで解析)で1.19.2向け(10.2.1)・1.20.1向け(12.1.1)の両方を逆コンパイルし、`CompiledFluidModule1`クラスの実装差分を直接比較した(Gradleのvendor依存キャッシュ: `/app/.gradle/caches/forge_gradle/deobf_dependencies/maven/modrinth/modular-routers/<version-dir>/modular-routers-<version>.jar`)。
+
+**根本原因**: ModularRoutersの`CompiledFluidModule1`は、モジュールアイテムのNBTタグ`"MaxTransfer"`から転送量上限を読み取り`private final int maxTransfer`フィールドにキャッシュするが、この値を実際に使う`doTransfer()`の実装が本家側のバージョンによって異なっていた。
+
+- 1.19.2がバンドルする10.2.1系: `doTransfer()`が`this.maxTransfer`(コンストラクタで一度だけ読み込んだprivateフィールド)を直接参照する。
+- 1.20.1がバンドルする12.1.1系: `doTransfer()`が`this.getMaxTransfer()`(オーバーライド可能な仮想メソッド)を経由する。
+
+本MODのStack Upgradeによる転送量上限拡張は`getMaxTransfer()`のオーバーライドとして実装していたため、12.1.1系(1.20.1)では正しく反映される一方、10.2.1系(1.19.2)では`doTransfer()`がオーバーライドを一切経由せず、常にNBT由来の既定値(未設定時1000mB)のまま転送されていた。`Distributor`モジュールは本家の`doTransfer()`を経由しない完全独自の`transfer()`/`executeBalanced()`実装のため、この問題の影響を受けていなかった(これが当初「Distributor側は正常に見えるのにPuller/Senderだけおかしい」という非対称な症状として観測された理由)。
+
+**対処**: `private final`フィールドはコンストラクタ実行時にNBTから読み込まれる性質を利用し、コンパイル処理(`installCompiler`のコンパイラ生成ラムダ)内で、本家コンパイル済みモジュールのコンストラクタが呼ばれる**前**に、NBT上の`"MaxTransfer"`タグそのものをStack Upgrade計算後の値で書き換える回避策を採用した。`FluidTransferUpgradeLogic`に新設した`forceMaxTransfer(ItemStack stack, int maxTransfer)`(既存の`forceDirection`と同様のパターン)を、影響を受ける5クラス(`FluidPullerModule`/`FluidPullerModule2`/`FluidSenderModule`/`FluidSenderModule2`/`FluidSenderModule3`)の`installCompiler`ラムダから、`forceDirection`呼び出し直後・コンパイル済みモジュールのコンストラクタ呼び出し直前に呼び出すよう統一した。
+
+**検証**: 修正後の`build_run`は`SUCCESS`。`project_syncPrismInstanceMods`→`project_launchPrismInstance`で再起動し、`logs/latest.log`を`ERROR`/`FATAL`/`Exception`/`Cowardly`(大文字小文字区別なし)で検索して該当ゼロ、`Sound engine started`の出現(タイトル画面到達)を確認済み。実機でのStack Upgrade枚数と転送量の対応関係が期待どおりかというゲームプレイ上の最終確認はユーザー本人が行った上で「修正されました」との確認を得た。調査中に追加した一時診断ログは全て削除し、`CompiledFluidDistributorModule.java`・`FluidRouterBlockEntity.java`は`diff`により`Forge/1.20.1`側と再度完全一致することを確認済み。
+
+**今後のポート作業への教訓**: 「本家ライブラリの同一メソッドが、本家側のバージョン間でオーバーライド可否(仮想ディスパッチか、コンストラクタキャッシュされたprivateフィールド直接参照か)を変えている」ケースは、こちらのオーバーライドコードが変わっていなくても、本家側のバンドルバージョンが違う移植先バージョンでだけ静かに無効化されうる。片方のバージョンだけで発生する不具合を調査する際は、自MOD側のロジック比較だけでなく、**両バージョンが依存する本家ライブラリ自体の実装差分をCFR等で直接比較する**ことを、Distributor側の「タンク残量による頭打ち」という別の(正常だが紛らわしい)挙動に惑わされる前の、より早い段階での調査手段として検討すべきである。
+
+
 ## 5. 参照資料
 
 - `Z:\Claude\Projects\MinecraftMods\FluidRouters\design\PORT-DESIGN-multi-version-expansion-2026-08-27.md`(元設計書、全5バージョン共通)
