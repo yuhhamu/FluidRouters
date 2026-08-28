@@ -2,13 +2,46 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "rolls": 1,
-      "entries": [
-        { "type": "minecraft:item", "name": "fluidrouters:fluid_router" }
-      ],
+      "bonus_rolls": 0.0,
       "conditions": [
-        { "condition": "minecraft:survives_explosion" }
-      ]
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_name",
+              "source": "block_entity"
+            },
+            {
+              "function": "minecraft:copy_nbt",
+              "ops": [
+                {
+                  "op": "replace",
+                  "source": "Modules",
+                  "target": "BlockEntityTag.Modules"
+                },
+                {
+                  "op": "replace",
+                  "source": "Upgrades",
+                  "target": "BlockEntityTag.Upgrades"
+                },
+                {
+                  "op": "replace",
+                  "source": "Redstone",
+                  "target": "BlockEntityTag.Redstone"
+                }
+              ],
+              "source": "block_entity"
+            }
+          ],
+          "name": "fluidrouters:fluid_router"
+        }
+      ],
+      "rolls": 1.0
     }
   ]
 }
