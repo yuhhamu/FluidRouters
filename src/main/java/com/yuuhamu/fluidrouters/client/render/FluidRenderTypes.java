@@ -9,7 +9,7 @@ import java.util.OptionalDouble;
 
 public class FluidRenderTypes extends RenderType {
 
-    private static final RenderStateShard.LineStateShard HALO_LINE_SHARD = new RenderStateShard.LineStateShard(OptionalDouble.of(26.0));
+    private static final RenderStateShard.LineStateShard HALO_LINE_SHARD = new RenderStateShard.LineStateShard(OptionalDouble.of(18.0));
 
     public static final RenderType HALO_LINE = FluidRenderTypes.create(
             "fluidrouters_halo_line",

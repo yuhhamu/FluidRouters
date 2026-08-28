@@ -192,6 +192,35 @@ protected boolean allowedIn(net.minecraft.world.item.CreativeModeTab tab) {
 
 上記2件の修正後、`build_run`(SUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`で`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し、サウンドエンジン起動(タイトル画面到達)までの正常起動を確認した。
 
+### 4.7 Mk3レーザー・液体色・太さ上限の3件修正(2026-08-28、`Forge/1.20.1`のローカル未コミット差分からの移植)
+
+ユーザーから「Mk3のレーザーを本家と同じ仕様にしてください」「液体色レーザーの色が正しくありません」「レーザーの太さ上限がありません」の3点が報告され、あわせて「これらは直近で修正した1.20.1であった問題です。GitHubだけでなくローカルのデータも閲覧してください」との指示を受けた。
+
+**発見プロセス(重要な運用上の教訓)**: `github_repo_push`の履歴・`Forge/1.20.1`の`git log`を確認しても該当の修正コミットは1件も見つからなかった。指示どおり`device_bash`で`Forge/1.20.1`のローカル作業ツリーを直接`git status`/`git diff`したところ、該当3件の修正一式が**GitHubへは一切push・commitされておらず、ローカルの未コミット変更としてのみ存在**していることが判明した(`build.gradle`/`gradle.properties`のmekanism_version・mod_version更新など無関係な変更も同じ作業ツリーに混在していたため、それらは意図的に移植対象から除外した)。**今後「1.20.1で直近修正済み」という報告を受けた場合は、pushされたコミットの確認だけで終わらせず、対象ブランチの作業ツリーの未コミット差分(`git status`/`git diff`)まで必ず確認すること**を今回の教訓として明記する。
+
+**① Mk3レーザー(クロスディメンション送信)の仕様修正**
+
+修正前は、Mk3送信モジュール(`FluidSenderModule3`)が生成するビームが、通常の送信/受信モジュールと同じ`CompiledFluidTransferModule2`をそのまま使っており、本家ModularRoutersのMk3(クロスディメンション送信)特有のビーム表現(ルーター前方1マス先へ向かう短い紫色のフェードするビーム)になっていなかった。
+
+対処として、`CompiledFluidTransferModule3`(`CompiledFluidTransferModule2`を継承する空のマーカーサブクラス)を新設し、`FluidSenderModule3`のコンパイル済みモジュール生成をこのクラスに切り替えた。`FluidTransferUpgradeLogic.addFluidBeam`に`boolean crossDimensionSender`引数を追加し、呼び出し元で`compiledModule instanceof CompiledFluidTransferModule3`により判定。Mk3の場合は`SEND_MK3_BEAM_COLOR = 0x800080`(紫)を使い、ビームの終点をルーターの向いている方向(`router.getAbsoluteFacing(ModuleItem.RelativeDirection.FRONT)`)へ1マス分(`routerPos.relative(facing, 1)`)に固定し、`fade=true`(アイテムをフェードさせる)・`reversed=false`とした。通常モジュールの経路(`PULL_BASE_COLOR`/`SEND_BASE_COLOR`、`fade=false`)には影響しない。
+
+**② 液体色レーザーの色計算修正**
+
+修正前は`FluidItemBeamMessage`が流体の生のtint値(`IClientFluidTypeExtensions.getTintColor()`)をそのままビームの色として使っており、多くの流体で実際のテクスチャの見た目と乖離した色になっていた。
+
+`FluidBeamHaloRenderer`に`getFluidRepresentativeColor(Fluid)`(`Map<Fluid,Integer>`によるキャッシュ付き)と`computeFluidRepresentativeColor(Fluid)`を新設し、流体のstillテクスチャ(`Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ext.getStillTexture())`)の全ピクセルを走査してRGB平均値を求め、tint色と乗算した「実際にゲーム内で見える色」を算出するよう変更した。`FluidItemBeamMessage`はこの値を使うよう修正(`fade`フィールド・コンストラクタ引数・buf読み書きも追加し、Mk3の`fade=true`をクライアント側の`BeamData`まで伝播させるようにした)。
+
+1.20.1版の実装は`TextureAtlasSprite.contents()`(`SpriteContents`経由でのピクセル取得)と`FastColor.ABGR32`の静的ヘルパー(`alpha()`/`red()`/`green()`/`blue()`)を使用していたが、**1.19.2時点の`TextureAtlasSprite`にはこれらのメソッドが存在せず**(`javap`での事前確認により判明、`getWidth()`/`getHeight()`/`getPixelRGBA(frame, x, y)`という旧世代のAPI形状)、**`FastColor`クラス自体は1.19.2にも存在するが中身が空で`ABGR32`ネストクラスが無い**ため、1.19.2向けにはピクセル走査を`getPixelRGBA(0, x, y)`+手動ビットシフト(alpha: bit24-31、blue: bit16-23、green: bit8-15、red: bit0-7のABGR32パッキング)による抽出に置き換えて対応した。
+
+**③ レーザー太さの上限修正**
+
+修正前は、FluidRoutersが重ねて描画する液体色ハロー(`FluidRenderTypes.HALO_LINE_SHARD`)の線幅が固定`26.0`、かつModularRouters本家自身のビーム線(`ModRenderTypes`の`BEAM_LINE_THICK`/`BEAM_LINE_THIN`)の線幅定数(`10.0`/`3.0`)には一切手を加えていなかったため、アイテム数が多いビームほど視覚的に太く・目立ちすぎる状態だった。
+
+対処として、`FluidRenderTypes.HALO_LINE_SHARD`の幅を`26.0`→`18.0`に縮小。加えてサードパーティ(ModularRouters本体)クラス`me.desht.modularrouters.client.render.ModRenderTypes`の`<clinit>`(静的初期化子)内の線幅定数`10.0`/`3.0`を、新設したMixin`BeamLineThicknessMixin`(`@ModifyConstant`+`@Constant(doubleValue=...)`)で`2.0/3.0`倍にスケールする形で縮小した(第三者クラスの定数書き換えのため、プレーンJavaでの解決ができずMixinを使用。プロジェクト方針のMixin抑制方針とは矛盾しないケースと判断: 対象が自ドメイン外のクラスであり、プレーンJavaでの代替手段が存在しないため)。`fluidrouters.mixins.json`の`client`配列へ`BeamLineThicknessMixin`を追加登録した。
+
+**検証**: 上記変更後の`build_run`は初回で`SUCCESS`(`javap`による事前API検証が的中し、コンパイルエラー無しで一発成功)。`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、起動プロセスの生存確認(`project_checkPrismInstanceStatus`で`alive:true`)、`crash-reports/`に新規クラッシュレポートが生成されていないことを確認、実機の`logs/latest.log`を`ERROR`/`FATAL`/`Exception`/`Cowardly`で検索して該当ゼロ、`Sound engine started`ログの出現(タイトル画面到達)を確認済み。**ビームの色・太さ・Mk3の見た目が実際にユーザーの期待どおりかという視覚的な最終確認はユーザー本人が行う範囲**(本タスクの制約どおり)。
+
+
 ## 5. 参照資料
 
 - `Z:\Claude\Projects\MinecraftMods\FluidRouters\design\PORT-DESIGN-multi-version-expansion-2026-08-27.md`(元設計書、全5バージョン共通)

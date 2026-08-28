@@ -175,7 +175,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
         if (moved.isEmpty()) return false;
 
         router.transferredFluid(moved.getAmount(), direction);
-        FluidTransferUpgradeLogic.addFluidBeam(router, target.gPos.pos(), moved, direction);
+        FluidTransferUpgradeLogic.addFluidBeam(router, target.gPos.pos(), moved, direction, false);
         return true;
     }
 
@@ -277,7 +277,7 @@ public class CompiledFluidDistributorModule extends CompiledDistributorModule {
             FluidStack moved = FluidUtil.tryFluidTransfer(dst, src, simulated.getAmount(), true);
             if (!moved.isEmpty()) {
                 router.transferredFluid(moved.getAmount(), direction);
-                FluidTransferUpgradeLogic.addFluidBeam(router, info.target().gPos.pos(), moved, direction);
+                FluidTransferUpgradeLogic.addFluidBeam(router, info.target().gPos.pos(), moved, direction, false);
                 any = true;
             }
         }
