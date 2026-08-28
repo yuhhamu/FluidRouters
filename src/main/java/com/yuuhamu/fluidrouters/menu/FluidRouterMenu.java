@@ -9,9 +9,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 public class FluidRouterMenu extends AbstractContainerMenu {
@@ -61,7 +63,7 @@ public class FluidRouterMenu extends AbstractContainerMenu {
             addSlot(new InstalledModuleSlot(router.getModules(), slot, MODULE_XPOS + slot * SLOT_SPACING, MODULE_YPOS));
         }
         for (int slot = 0; slot < router.getUpgradeSlotCount(); slot++) {
-            addSlot(new SlotItemHandler(router.getUpgrades(), slot, UPGRADE_XPOS + slot * SLOT_SPACING, UPGRADE_YPOS));
+            addSlot(new InstalledUpgradeSlot(router.getUpgrades(), slot, UPGRADE_XPOS + slot * SLOT_SPACING, UPGRADE_YPOS));
         }
 
         addDataSlots(router.trackedEnergy);
@@ -188,7 +190,7 @@ public class FluidRouterMenu extends AbstractContainerMenu {
     }
 
     public static class InstalledModuleSlot extends SlotItemHandler {
-        InstalledModuleSlot(net.neoforged.neoforge.items.IItemHandler itemHandler, int index, int xPosition, int yPosition) {
+        InstalledModuleSlot(IItemHandler itemHandler, int index, int xPosition, int yPosition) {
             super(itemHandler, index, xPosition, yPosition);
         }
 
@@ -197,6 +199,21 @@ public class FluidRouterMenu extends AbstractContainerMenu {
             return super.mayPlace(stack)
                     && stack.getItem() instanceof ModuleItem moduleItem
                     && moduleItem.isFluidModule();
+        }
+    }
+
+    public static class InstalledUpgradeSlot extends SlotItemHandler {
+        InstalledUpgradeSlot(IItemHandler itemHandler, int index, int xPosition, int yPosition) {
+            super(itemHandler, index, xPosition, yPosition);
+        }
+
+        @Override
+        public int getMaxStackSize(ItemStack stack) {
+            Item item = stack.getItem();
+            if (item instanceof UpgradeItem upgradeItem) {
+                return upgradeItem.getInstalledStackLimit();
+            }
+            return super.getMaxStackSize(stack);
         }
     }
 }
