@@ -108,7 +108,16 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 ### 4.3 Prismインスタンス起動確認
 
-(project_generatePrismInstance・project_launchPrismInstance・診断ログ確認の結果をここに追記する)
+1. `project_generatePrismInstance`でPrismLauncherインスタンス`FluidRouters-Forge-1.19.2`を新規生成(`D:\Program Files\PrismLauncher\instances\FluidRouters-Forge-1.19.2\`)。
+2. ModularRoutersのModRelation(`9477a38f-ef81-484c-ab6e-a070cfca4cc0`)がpinnedFileId未設定だったため`dependency_acquireDirect`(Modrinth versionId `YjZfmiJU`)でピン留めし、`project_syncPrismInstanceMods`でmods/へ同期(自Mod`fluidrouters-0.1.0.jar`+ModularRouters `modular-routers-1.19.2-10.2.19.jar`)。
+3. 1回目の`project_launchPrismInstance`実行後、`windows-cli`経由でホスト側の実ファイル(`D:\Program Files\PrismLauncher\instances\FluidRouters-Forge-1.19.2\minecraft\`、mc-moddev診断ツール[`diagnostics_getCrashReports`等]はUUID形式の`instanceId`を要求しPrismLauncher連携インスタンスには非対応のため、代わりにwindows-cli経由でホストファイルシステムを直接確認する方式を採った)を確認したところ、`crash-reports/crash-2026-08-27_21.21.52-fml.txt`にMod読み込みクラッシュが記録されていた。
+
+   **原因**: `mods.toml`のModularRouters依存宣言`versionRange="[10.2,)"`に対し、実際にForgeへ報告されるModularRoutersのバージョン文字列が`1.19.2-10.2.19`(MCバージョンをプレフィックスに含む、1.19.2世代特有のバージョン表記)であったため、Forgeのバージョン範囲比較が`1.19.2-10.2.19 >= 10.2`を満たさないと判定し、`Mod fluidrouters requires modularrouters 10.2 or above, Currently, modularrouters is 1.19.2-10.2.19`で起動を拒否していた。
+
+   **対処**: `versionRange`を実際の報告バージョン形式に合わせて`"[1.19.2-10.2,)"`へ修正。再ビルド(`build_run` buildId `7fb54cf4-3f0a-44bd-b81a-e7368fee5e13`、SUCCESS)・`project_syncPrismInstanceMods`再同期・`project_launchPrismInstance`再実行まで完了。
+4. 再起動後の起動確認は、ユーザーが同時刻に別Target(BuildingGadgetsAE2Request-Forge-1.20.1)のPrismLauncherインスタンスを実機で使用中(常駐PrismLauncherプロセスが当該インスタンスの`-l`引数で起動しゲームプロセスも生存中)であったため、PrismLauncherのQt LocalPeer単一インスタンス機構により新規`-l FluidRouters-Forge-1.19.2`要求が正しく処理されず(`project_checkPrismInstanceStatus`は`alive:false`のまま、`logs/latest.log`のタイムスタンプも更新されず新規ゲームプロセスが起動していないことを確認)、**このセッション内では起動確認を完了できなかった**。ユーザーの実機占有状況が既知の問題(Decisions/2026-08-07-mc-moddev-mcp-server-prism-checkstatus-alive-false-bug.md)とは別の要因のため、常駐PrismLauncherを強制終了する対処はユーザーの実行中作業を妨げる可能性があり見送った。
+
+**残タスク**: ユーザーのPrismLauncherが空いたタイミングで`project_launchPrismInstance`を再実行し、`crash-reports`/`logs/latest.log`/`logs/debug.log`でクラッシュ無しの正常起動を確認すること。
 
 ## 5. 参照資料
 
