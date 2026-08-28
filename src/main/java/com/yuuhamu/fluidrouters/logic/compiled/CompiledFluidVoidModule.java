@@ -24,12 +24,7 @@ public class CompiledFluidVoidModule extends CompiledVoidModule {
         if (inTank.isEmpty() || !getFilter().testFluid(inTank.getFluid())) {
             return false;
         }
-        int maxTransfer = FluidTransferUpgradeLogic.computeMaxTransfer(router);
-        int toVoid = Math.min(maxTransfer, inTank.getAmount() - getRegulationAmount());
-        if (toVoid <= 0) {
-            return false;
-        }
-        FluidStack drained = fluidRouter.getTank().drain(toVoid, IFluidHandler.FluidAction.EXECUTE);
+        FluidStack drained = fluidRouter.getTank().drain(inTank.getAmount(), IFluidHandler.FluidAction.EXECUTE);
         return !drained.isEmpty();
     }
 }
