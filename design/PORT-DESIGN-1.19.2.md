@@ -138,6 +138,28 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 - 実機ログで確認: `mekanism.common.Mekanism: Version 10.3.9 initializing... / Mod loaded.`、JEIが`Registering ingredients: jei:minecraft`/`mekanism:jei_plugin`を正常処理し2045アイテムを登録、`Starting JEI GUI`まで到達。`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し。
 - JEI起動時に`GUI did not draw the dark background layer behind itself ... FluidRouterScreen`という警告が出るが、これは1.20.1版の`FluidRouterScreen.java`にも同一の未実装(背景描画呼び出し省略)があり、今回の1.19.2移植による新規の退行ではないことを1.20.1版のソースと比較して確認済み(対応する場合は別途Issue化する)。
 
+### 4.5 ユーザー実機報告に基づく3件のバグ修正(2026-08-28)
+
+ユーザーが実機スクリーンショット付きで「Bufferの表示がおかしい」「適正ツールが設定されていない」「ドロップが適切に実装されていない可能性がある」の3点を報告した。調査の結果、根本原因が異なる2種類の問題であることが判明した。
+
+**原因調査1: ブランチ分岐タイミングのズレ(適正ツール・ドロップ問題)**
+
+`Forge/1.20.1`(main)と`Forge/1.19.2`(forge/1.19.2)の`src/main/resources/data`配下を全件`diff`したところ、`data/minecraft/tags/blocks/mineable/pickaxe.json`と`data/minecraft/tags/blocks/needs_iron_tool.json`の2ファイルが1.19.2側にのみ欠落していることが判明した。mainリポジトリの`git log`で追跡すると、この2ファイルはコミット`a069b8a`(2026-08-25 16:11、「FluidRouterブロックに適正ツール(鉄ツルハシ以上)のタグを設定」)で追加され、直後のコミット`52c800c`(同日16:21、「FluidRouterブロックの硬度・サウンド・適正ツールを本家ModularRoutersのmodular_routerと完全一致させる」)で`ModBlocks.java`のブロックプロパティが`.strength(3.5F)` + `.requiresCorrectToolForDrops()`から`.strength(1.5F, 6.0F)` + `.sound(SoundType.METAL)`(タグ主導の判定に一本化)へ変更されていた。
+
+一方`forge/1.19.2`ブランチの起点コミット`ff86a98`の親は`b8b0bb5`(2026-08-24 09:02)であり、これは上記2コミット(2026-08-25)より前のmain上の地点だった。**つまり`forge/1.19.2`ブランチが実際に作成された2026-08-27時点で、2日前にmainへ着地済みだった2コミットを取り込み損ねていた**(ブランチをmainの古い/キャッシュされた参照から切ってしまったことによる分岐タイミングのズレであり、手作業移植のミスではない)。これにより1.19.2版は「専用タグ無し」+「`requiresCorrectToolForDrops()`」という中間状態のまま残っており、適正ツール判定とドロップ挙動がModularRouters本家の`modular_router`ブロックと食い違っていた。
+
+**対処1**: `data/minecraft/tags/blocks/mineable/pickaxe.json`・`data/minecraft/tags/blocks/needs_iron_tool.json`を1.20.1版と同一内容(`{"values": ["fluidrouters:fluid_router"]}`)で新規作成。`ModBlocks.java`のブロックプロパティを1.20.1版の現在のHEAD内容に合わせ、`.strength(3.5F)` + `.requiresCorrectToolForDrops()`を`.strength(1.5F, 6.0F)` + `.sound(SoundType.METAL)`(`SoundType`のimport追加)に変更した。ただし1.19.2の`BlockBehaviour.Properties.of()`は引数無しオーバーロードが存在しない(4.2節1参照)ため、1.19.2固有の`.of(Material.METAL)` + `.color(MaterialColor.METAL)`はそのまま維持し、1.20.1のHEAD内容とマージする形で反映した。
+
+**原因調査2: Bufferゲージ(タンク表示)のテクスチャバインド漏れ(Buffer表示問題)**
+
+`FluidRouterScreen.java`の`renderTankGauge`メソッドを1.20.1版と比較したところ、ロジック自体(座標計算・tint色計算・`fill`/`blit`呼び出し順序)は1:1で一致していたが、1.20.1版が使う`GuiGraphics.blit(x, y, blitOffset, w, h, TextureAtlasSprite)`はスプライトの所属アトラスへ**自動的にテクスチャバインドを行う**のに対し、1.19.2の移植先で使っている`GuiComponent`静的`blit(PoseStack, x, y, blitOffset, w, h, TextureAtlasSprite)`(blitOffset付き6引数版)は**バインドを一切行わず、呼び出し時点で既にバインドされているテクスチャをそのまま使う**という重要な差異があった(GuiGraphics導入に伴うレンダリング方式の根本的な違い)。
+
+`renderBg`内では直前に`RenderSystem.setShaderTexture(0, TEXTURE)`でGUI背景テクスチャ(`router.png`)をバインドしたままタンクゲージの描画に入っていたため、**タンク内液体スプライトのUV座標を、GUI背景テクスチャの ピクセルに対して適用してしまっていた**(結果、液体の見た目ではなくGUIテクスチャの一部が誤って表示される)。これが「Bufferの表示がおかしい」の直接的な原因と判断した。同一クラス内の`FluidFilterSlotRenderer.java`(モジュール画面のフィルタスロット上の液体アイコン描画)では`RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS)`を明示的に呼んでから`GuiComponent.blit`している正しい実装が既に存在しており、この対比からも原因の妥当性を確認できた。
+
+**対処2**: `renderTankGauge`内、`blit(poseStack, x, y, 0, TANK_WIDTH, TANK_HEIGHT, sprite)`の直前に`RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_BLOCKS)`を追加(なお`sprite.atlasLocation()`は1.19.2のマッピングには存在せず、`build_run`のコンパイルエラーで判明したため`TextureAtlas.LOCATION_BLOCKS`定数を使用)。
+
+**検証**: 上記3ファイル(`ModBlocks.java`・`FluidRouterScreen.java`・タグ2件)の修正後、`build_run`(1回目は`sprite.atlasLocation()`のコンパイルエラーでFAILED、修正後の2回目`build_run`でSUCCESS)→`project_syncPrismInstanceMods`→`project_launchPrismInstance`(`onAlreadyRunning: restart`)を実行し、実機の`logs/latest.log`を`ERROR`/`FATAL`/`Exception`/`Cowardly`で検索して該当ゼロ、`crash-reports/`に新規クラッシュレポートが生成されていないことを確認した。サウンドエンジン起動ログまで到達しており、タイトル画面までの正常起動を確認済み。**ブロック設置後の見た目・実際のツール判定・ドロップ挙動そのものの視覚的確認はユーザー本人が行う範囲**(本タスクの制約どおり)。
+
 ## 5. 参照資料
 
 - `Z:\Claude\Projects\MinecraftMods\FluidRouters\design\PORT-DESIGN-multi-version-expansion-2026-08-27.md`(元設計書、全5バージョン共通)

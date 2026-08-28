@@ -141,6 +141,7 @@ public class FluidRouterScreen extends AbstractContainerScreen<FluidRouterMenu> 
         float blue = (tint & 0xFF) / 255f;
 
         RenderSystem.setShaderColor(red, green, blue, 1f);
+        RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_BLOCKS);
         blit(poseStack, x, y, 0, TANK_WIDTH, TANK_HEIGHT, sprite);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
