@@ -9,7 +9,9 @@
     "CamouflageUpgradeMixin",
     "CamouflageableBlockMixin"
   ],
-  "client": [],
+  "client": [
+    "BeamLineThicknessMixin"
+  ],
   "server": [],
   "injectors": {
     "defaultRequire": 1

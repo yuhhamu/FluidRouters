@@ -10,6 +10,7 @@ import me.desht.modularrouters.item.module.ModuleItem;
 import me.desht.modularrouters.logic.ModuleTarget;
 import me.desht.modularrouters.logic.compiled.CompiledFluidModule;
 import me.desht.modularrouters.logic.compiled.CompiledModule;
+import me.desht.modularrouters.logic.settings.RelativeDirection;
 import me.desht.modularrouters.logic.settings.TransferDirection;
 import me.desht.modularrouters.util.MiscUtil;
 import net.minecraft.core.BlockPos;
@@ -84,9 +85,10 @@ public final class FluidTransferUpgradeLogic {
 
     public static final int PULL_BASE_COLOR = 0x2060FF;
     public static final int SEND_BASE_COLOR = 0x30C040;
+    public static final int SEND_MK3_BEAM_COLOR = 0x800080;
 
     public static void addFluidBeam(ModularRouterBlockEntity router, BlockPos targetPos,
-                                     FluidStack fluid, TransferDirection direction) {
+                                     FluidStack fluid, TransferDirection direction, boolean crossDimensionSender) {
         if (router.getUpgradeCount(ModItems.MUFFLER_UPGRADE.get()) >= 2) {
             return;
         }
@@ -94,14 +96,27 @@ public final class FluidTransferUpgradeLogic {
         if (level == null || level.isClientSide()) {
             return;
         }
-        int baseColor = direction == TransferDirection.TO_ROUTER ? PULL_BASE_COLOR : SEND_BASE_COLOR;
-        boolean reversed = direction == TransferDirection.TO_ROUTER;
+        BlockPos routerPos = router.getBlockPos();
+        BlockPos effectiveTargetPos = targetPos;
+        int baseColor;
+        boolean fade;
+        boolean reversed;
+        if (crossDimensionSender) {
+            Direction facing = router.getAbsoluteFacing(RelativeDirection.FRONT);
+            effectiveTargetPos = routerPos.relative(facing, 1);
+            baseColor = SEND_MK3_BEAM_COLOR;
+            fade = true;
+            reversed = false;
+        } else {
+            baseColor = direction == TransferDirection.TO_ROUTER ? PULL_BASE_COLOR : SEND_BASE_COLOR;
+            fade = false;
+            reversed = direction == TransferDirection.TO_ROUTER;
+        }
         ResourceLocation fluidId = (fluid == null || fluid.isEmpty())
                 ? null
                 : BuiltInRegistries.FLUID.getKey(fluid.getFluid());
-        BlockPos routerPos = router.getBlockPos();
         PacketDistributor.sendToPlayersTrackingChunk((ServerLevel) level, new ChunkPos(routerPos),
-                new FluidItemBeamMessage(routerPos, targetPos, router.getTickRate(), baseColor, reversed,
+                new FluidItemBeamMessage(routerPos, effectiveTargetPos, router.getTickRate(), baseColor, reversed, fade,
                         Optional.ofNullable(fluidId)));
     }
 
@@ -148,7 +163,7 @@ public final class FluidTransferUpgradeLogic {
 
         if (didWork) {
             FluidStack representative = direction == TransferDirection.FROM_ROUTER ? beforeFluid : peekTankFluid(router);
-            addFluidBeam(router, pos, representative, direction);
+            addFluidBeam(router, pos, representative, direction, compiledModule instanceof CompiledFluidTransferModule3);
         }
         return didWork;
     }

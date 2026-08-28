@@ -21,8 +21,7 @@
               "include": [
                 "modularrouters:saved_redstone",
                 "modularrouters:saved_modules",
-                "modularrouters:saved_upgrades",
-                "fluidrouters:saved_tank"
+                "modularrouters:saved_upgrades"
               ],
               "source": "block_entity"
             }

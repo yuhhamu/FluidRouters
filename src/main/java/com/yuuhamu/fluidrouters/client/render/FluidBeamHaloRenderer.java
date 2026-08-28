@@ -5,17 +5,25 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.desht.modularrouters.client.util.ClientUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FluidBeamHaloRenderer {
 
@@ -44,12 +52,58 @@ public class FluidBeamHaloRenderer {
 
     private static final List<Entry> ACTIVE = new ArrayList<>();
 
+    private static final Map<Fluid, Integer> FLUID_COLOR_CACHE = new HashMap<>();
+
     public static void add(BlockPos routerPos, BlockPos targetPos, int duration, int color, boolean reversed) {
         Vec3 routerVec = Vec3.atLowerCornerOf(routerPos).add(0.5, 0.5, 0.5);
         Vec3 targetVec = Vec3.atLowerCornerOf(targetPos).add(0.5, 0.5, 0.5);
         Vec3 start = reversed ? targetVec : routerVec;
         Vec3 end = reversed ? routerVec : targetVec;
         ACTIVE.add(new Entry(start, end, color, duration));
+    }
+
+    public static int getFluidRepresentativeColor(Fluid fluid) {
+        return FLUID_COLOR_CACHE.computeIfAbsent(fluid, FluidBeamHaloRenderer::computeFluidRepresentativeColor);
+    }
+
+    private static int computeFluidRepresentativeColor(Fluid fluid) {
+        IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid);
+        int tint = ext.getTintColor();
+        int tr = (tint >> 16) & 0xFF;
+        int tg = (tint >> 8) & 0xFF;
+        int tb = tint & 0xFF;
+
+        ModelManager modelManager = Minecraft.getInstance().getModelManager();
+        TextureAtlasSprite sprite = modelManager.getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(ext.getStillTexture());
+
+        long rSum = 0;
+        long gSum = 0;
+        long bSum = 0;
+        long count = 0;
+        int width = sprite.contents().width();
+        int height = sprite.contents().height();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int argb = sprite.contents().getOriginalImage().getPixelRGBA(x, y);
+                int alpha = FastColor.ABGR32.alpha(argb);
+                if (alpha < 16) {
+                    continue;
+                }
+                rSum += FastColor.ABGR32.red(argb);
+                gSum += FastColor.ABGR32.green(argb);
+                bSum += FastColor.ABGR32.blue(argb);
+                count++;
+            }
+        }
+
+        int avgR = count == 0 ? 255 : (int) (rSum / count);
+        int avgG = count == 0 ? 255 : (int) (gSum / count);
+        int avgB = count == 0 ? 255 : (int) (bSum / count);
+
+        int r = avgR * tr / 255;
+        int g = avgG * tg / 255;
+        int b = avgB * tb / 255;
+        return (r << 16) | (g << 8) | b;
     }
 
     @SubscribeEvent

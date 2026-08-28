@@ -1,6 +1,6 @@
 package com.yuuhamu.fluidrouters.item.module;
 
-import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule2;
+import com.yuuhamu.fluidrouters.logic.compiled.CompiledFluidTransferModule3;
 import com.yuuhamu.fluidrouters.logic.compiled.FluidTransferUpgradeLogic;
 import me.desht.modularrouters.client.util.TintColor;
 import me.desht.modularrouters.container.ModuleMenu;
@@ -30,7 +30,7 @@ public class FluidSenderModule3 extends FluidModule2 {
         super();
         FluidTransferUpgradeLogic.installCompiler(this, (router, stack) -> {
             FluidTransferUpgradeLogic.forceDirection(stack, TransferDirection.FROM_ROUTER);
-            return new CompiledFluidTransferModule2(router, stack);
+            return new CompiledFluidTransferModule3(router, stack);
         });
     }
 
