@@ -128,6 +128,16 @@ Forge公式1.19.xブランチのMDKテンプレート(`MinecraftForge/MinecraftF
 
 **結論**: 1.19.2版のビルド・実機起動確認(本タスクの範囲であるクラッシュ有無の確認)は完了。ワールド内でのビーム描画・実際のアイテム授受等の視覚的・機能的動作確認はユーザー本人が行う。
 
+### 4.4 JEI・Mekanism導入(2026-08-28追記)
+
+ユーザー依頼により、開発時ランタイム用としてJEI・Mekanismを実際にPrismLauncherインスタンスへ導入した。当初はgradle.properties側の依存宣言(コンパイル用)のみでmc-moddev側のModRelationとして未登録だったため、`project_syncPrismInstanceMods`の同期対象に含まれていなかった(1.20.1版はテンプレート`MainDev-1.20.1-Forge`経由でJEI/Mekanismが供給されていたが、1.19.2版はtemplateId未設定のため同様の経路が無かった)。
+
+- `dependency_add`でTarget固有のModRelation(RECOMMENDED)としてJEI(Modrinth `jei`)・Mekanism(Modrinth `mekanism`)を追加。
+- `dependency_acquireDirect`で、既存の`gradle.properties`記載バージョンと同一の実体ファイルをピン留め: JEI `11.39.0.1068`(`jei-1.19.2-forge-11.39.0.1068.jar`)、Mekanism `10.3.9.13`(`Mekanism-1.19.2-10.3.9.13.jar`)。
+- `project_syncPrismInstanceMods`で両jarをmods/へ同期、`project_launchPrismInstance`(`onAlreadyRunning: restart`)で再起動。
+- 実機ログで確認: `mekanism.common.Mekanism: Version 10.3.9 initializing... / Mod loaded.`、JEIが`Registering ingredients: jei:minecraft`/`mekanism:jei_plugin`を正常処理し2045アイテムを登録、`Starting JEI GUI`まで到達。`ERROR`/`FATAL`/`Exception`/`Cowardly`該当ゼロ、新規クラッシュレポート無し。
+- JEI起動時に`GUI did not draw the dark background layer behind itself ... FluidRouterScreen`という警告が出るが、これは1.20.1版の`FluidRouterScreen.java`にも同一の未実装(背景描画呼び出し省略)があり、今回の1.19.2移植による新規の退行ではないことを1.20.1版のソースと比較して確認済み(対応する場合は別途Issue化する)。
+
 ## 5. 参照資料
 
 - `Z:\Claude\Projects\MinecraftMods\FluidRouters\design\PORT-DESIGN-multi-version-expansion-2026-08-27.md`(元設計書、全5バージョン共通)
